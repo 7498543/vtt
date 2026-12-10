@@ -2,7 +2,7 @@
 
 把 **JSON / JSONC / JavaScript 对象字面量**一键转换成 TypeScript 类型。
 
-支持选中文本、剪贴板、整个 JSON 文件三种入口；可保留注释、自动合并数组元素、按字段生成嵌套类型，并提供了可配置的快捷键与多种输出方式。
+支持选中文本、剪贴板、整个 JSON 文件三种入口；可保留注释、自动合并数组元素、按字段生成嵌套类型，并提供了可配置的快捷键、数组写法、嵌套类型拆出方式、注释开关与多种输出方式。注释中的枚举声明也能直接推演成 `enum` 或字面量联合类型。
 
 ```jsonc
 // 用户列表接口响应
@@ -49,8 +49,12 @@ export interface Profile {
 - **整文件转换**：在资源管理器中右键 `.json` / `.jsonc` 文件，或使用命令面板，把整个文件转换为新的 TypeScript 文档。
 - **保留注释**：行注释、块注释、行尾注释会变成 JSDoc 或行尾注释；一条设置即可全部关闭。
 - **智能推断**：嵌套对象自动命名；数组元素按字段合并，缺失字段自动标记为可选；混合数组生成联合类型。
+- **注释枚举推演**：注释里写 `枚举: active | inactive`、`enum Status { Active = "active" }` 等声明，字段会直接使用生成的 `enum`（或字面量联合类型）。
 - **命名友好**：`users` → `User[]`、`companies` → `Company[]`，支持中文等 Unicode 标识符；非法/保留字会自动修正。
-- **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、输出模式等。
+- **数组写法可选**：按偏好输出 `string[]` 或 `Array<string>`，联合元素自动加括号。
+- **嵌套类型可选**：嵌套对象 / 数组元素可以拆成独立命名类型，也可以内联保留在字段结构中。
+- **注释开关**：`toTs.keepComments` 一键控制是否输出 JSDoc / 行尾注释；关闭后仍会读取注释中的枚举声明。
+- **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、输出模式等。
 - **快捷操作**：命令面板、编辑器右键菜单、资源管理器右键菜单、可自定义快捷键，以及一键切换“保留注释”。
 - **零运行时依赖**：解析、推断、生成均为本地纯 TypeScript 实现，不访问网络。
 
@@ -58,11 +62,11 @@ export interface Profile {
 
 ### 方式一：安装 VSIX
 
-1. 在仓库的 `dist/` 目录下载（或自行构建）`to-ts-0.1.0.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/to-ts-0.2.0.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension to-ts-0.1.0.vsix
+   code --install-extension to-ts-0.2.0.vsix
    ```
 
 ### 方式二：从源码调试
@@ -128,6 +132,9 @@ npm run compile
 | `toTs.optionalWhenMissing` | boolean | `true` | 合并数组对象时，缺失字段标记为可选 |
 | `toTs.singularizeNames` | boolean | `true` | 数组元素类型使用单数名（`users` → `User`） |
 | `toTs.dedupeTypes` | boolean | `true` | 结构完全相同的类型复用同一个声明 |
+| `toTs.arrayStyle` | `bracket` \| `generic` | `bracket` | 数组写成 `T[]` 还是 `Array<T>` |
+| `toTs.extractNestedTypes` | boolean | `true` | 嵌套对象/数组元素拆成独立类型；关闭则内联 |
+| `toTs.enumStyle` | `enum` \| `union` | `enum` | 注释枚举推演为 `enum` 还是字面量联合类型 |
 | `toTs.outputMode` | 枚举 | `auto` | 输出位置，见上文 |
 | `toTs.clipboardFallback` | boolean | `true` | 没有选区时自动读取剪贴板 |
 
@@ -140,6 +147,9 @@ npm run compile
   "toTs.keepComments": false,
   "toTs.readonly": true,
   "toTs.useTabs": true,
+  "toTs.arrayStyle": "generic",
+  "toTs.extractNestedTypes": false,
+  "toTs.enumStyle": "union",
   "toTs.outputMode": "newDocument"
 }
 ```
@@ -172,7 +182,59 @@ npm run compile
 - 根值之前的注释 → 根类型的 JSDoc；
 - JSDoc 中的 `*/` 会被转义为 `*\/`，避免破坏注释。
 
-关闭 `toTs.keepComments` 后所有注释都不会出现在结果中。
+关闭 `toTs.keepComments` 后所有注释都不会出现在结果中；但注释里的枚举声明仍会参与类型推演。
+
+## 注释枚举推演
+
+字段上方的注释（行注释或块注释）如果包含枚举声明，字段会自动使用生成的枚举类型，而不是 `string` / `number`。
+
+值列表写法：
+
+```jsonc
+{
+  // 用户状态
+  // 枚举: active | inactive | banned
+  "status": "active", // 当前值，行尾注释仍会保留
+  // 枚举: 0=Off, 1=On
+  "enabled": 1
+}
+```
+
+```ts
+export interface Root {
+  /** 用户状态 */
+  status: Status; // 当前值，行尾注释仍会保留
+  enabled: Enabled;
+}
+
+export enum Status {
+  Active = "active",
+  Inactive = "inactive",
+  Banned = "banned"
+}
+
+export enum Enabled {
+  Off = 0,
+  On = 1
+}
+```
+
+具名写法会沿用注释中的枚举名和成员名：
+
+```jsonc
+{
+  // enum UserState { Active = "active", Disabled = "disabled" }
+  "state": "active"
+}
+```
+
+默认生成 `enum`；把 `toTs.enumStyle` 设为 `union` 会改成字面量联合类型：
+
+```ts
+export type UserState = "active" | "disabled";
+```
+
+数组字段上的枚举会自动使用单数名：`roles` + `枚举: admin | user` → `roles: Role[]`。
 
 ## 开发
 
@@ -181,8 +243,8 @@ npm install          # 安装开发依赖
 npm run compile      # 编译到 out/
 npm run watch        # 监听编译
 npm run typecheck    # 仅做类型检查
-npm test             # node:test 单元测试（40 项）
-npm run vsix         # 打包 dist/to-ts-0.1.0.vsix
+npm test             # node:test 单元测试（57 项）
+npm run vsix         # 打包 dist/to-ts-0.2.0.vsix
 ```
 
 目录结构：
@@ -194,8 +256,9 @@ src/
   core/
     parser.ts         JSON / JSONC / JS 对象字面量解析器（保留注释）
     infer.ts          类型推断与数组合并
+    enum.ts           从注释声明推演枚举
     naming.ts         类型名、单数化、属性名转义
-    emit.ts           生成 interface / type 文本
+    emit.ts           生成 interface / type / enum 文本
     convert.ts        组合入口
   test/convert.test.ts
 examples/             可直接试用的示例
@@ -205,6 +268,8 @@ examples/             可直接试用的示例
 
 - 不支持带 TypeScript 类型标注的 `const` 声明，请只选中右侧的对象字面量；
 - 数组中元素的注释目前不会保留；
+- 枚举推演只识别字段注释中的 `枚举:` / `枚举：` 或 `enum Name { ... }` 声明；普通提到“枚举”的说明文字不会触发；
+- 注释枚举只根据注释里的声明生成类型，不会校验数据的实际取值是否在枚举范围内；
 - `dedupeTypes` 开启时，结构相同但注释不同的类型会复用第一个声明（需要保留各自注释时可关闭该选项）；
 - 超大输入（> 8 MB）会被拒绝，避免编辑器卡顿。
 

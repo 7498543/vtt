@@ -1,0 +1,14 @@
+// 订单状态响应
+{
+  // 枚举: pending | paid | shipped | cancelled
+  "status": "paid",
+  // 枚举：0=待支付, 1=已支付, 2=已发货, 3=已取消
+  "statusCode": 1,
+  "items": [
+    {
+      // enum Currency { CNY = "CNY", USD = "USD" }
+      "currency": "CNY",
+      "quantity": 2
+    }
+  ]
+}

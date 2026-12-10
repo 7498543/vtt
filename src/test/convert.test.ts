@@ -21,6 +21,9 @@ function opts(overrides: Partial<ConvertOptions> = {}): ConvertOptions {
     optionalWhenMissing: true,
     singularizeNames: true,
     dedupeTypes: true,
+    arrayStyle: 'bracket',
+    extractNestedTypes: true,
+    enumStyle: 'enum',
     ...overrides
   };
 }
@@ -468,6 +471,274 @@ describe('options', () => {
         'export interface Node2 {',
         '  y: number;',
         '}'
+      ].join('\n')
+    );
+  });
+});
+
+describe('array style preference', () => {
+  test('generic style uses Array<T>', () => {
+    assert.equal(
+      ts('{"tags":["a"],"list":[],"mix":[1,"a"]}', { arrayStyle: 'generic' }),
+      [
+        'export interface Root {',
+        '  tags: Array<string>;',
+        '  list: Array<unknown>;',
+        '  mix: Array<number | string>;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('generic style applies to root arrays', () => {
+    assert.equal(
+      ts('[{"id":1},{"id":2,"name":"A"}]', { arrayStyle: 'generic' }),
+      [
+        'export type Root = Array<RootItem>;',
+        '',
+        'export interface RootItem {',
+        '  id: number;',
+        '  name?: string;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('generic style nests ordinary arrays', () => {
+    assert.equal(
+      ts('{"matrix":[[{"x":1}]]}', { arrayStyle: 'generic' }),
+      [
+        'export interface Root {',
+        '  matrix: Array<Array<Matrix>>;',
+        '}',
+        '',
+        'export interface Matrix {',
+        '  x: number;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('bracket style parenthesizes union element types', () => {
+    assert.equal(
+      ts('{"values":[1,"a",true]}'),
+      [
+        'export interface Root {',
+        '  values: (number | string | boolean)[];',
+        '}'
+      ].join('\n')
+    );
+  });
+});
+
+describe('nested type extraction preference', () => {
+  test('keeps nested objects and arrays inline when disabled', () => {
+    assert.equal(
+      ts('{"user":{"id":1,"name":"Ada"},"tags":[{"id":1}]}', {
+        extractNestedTypes: false
+      }),
+      [
+        'export interface Root {',
+        '  user: {',
+        '    id: number;',
+        '    name: string;',
+        '  };',
+        '  tags: {',
+        '    id: number;',
+        '  }[];',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('inlines nested object comments', () => {
+    assert.equal(
+      ts('{\n  "user": {\n    // 名称\n    "name": "Ada"\n  }\n}', {
+        extractNestedTypes: false
+      }),
+      [
+        'export interface Root {',
+        '  user: {',
+        '    /** 名称 */',
+        '    name: string;',
+        '  };',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('extracts array element objects when enabled', () => {
+    assert.equal(
+      ts('{"tags":[{"id":1}]}'),
+      [
+        'export interface Root {',
+        '  tags: Tag[];',
+        '}',
+        '',
+        'export interface Tag {',
+        '  id: number;',
+        '}'
+      ].join('\n')
+    );
+  });
+});
+
+describe('enum inference from comments', () => {
+  test('value list directive infers a string enum', () => {
+    assert.equal(
+      ts('{\n  // 枚举: active | inactive | banned\n  "status": "active"\n}'),
+      [
+        'export interface Root {',
+        '  status: Status;',
+        '}',
+        '',
+        'export enum Status {',
+        '  Active = "active",',
+        '  Inactive = "inactive",',
+        '  Banned = "banned"',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('named enum directive reuses its name and member values', () => {
+    assert.equal(
+      ts('{\n  // enum UserState { Active = "active", Disabled = "disabled" }\n  "state": "active"\n}'),
+      [
+        'export interface Root {',
+        '  state: UserState;',
+        '}',
+        '',
+        'export enum UserState {',
+        '  Active = "active",',
+        '  Disabled = "disabled"',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('numeric enum directive keeps numeric values', () => {
+    assert.equal(
+      ts('{\n  // 枚举: 0=Off, 1=On\n  "enabled": 1\n}'),
+      [
+        'export interface Root {',
+        '  enabled: Enabled;',
+        '}',
+        '',
+        'export enum Enabled {',
+        '  Off = 0,',
+        '  On = 1',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('union style emits an alias', () => {
+    assert.equal(
+      ts('{\n  // 枚举：待支付 | 已支付\n  "status": "待支付"\n}', {
+        enumStyle: 'union'
+      }),
+      [
+        'export interface Root {',
+        '  status: Status;',
+        '}',
+        '',
+        'export type Status = "待支付" | "已支付";'
+      ].join('\n')
+    );
+  });
+
+  test('array field enum names are singularized', () => {
+    assert.equal(
+      ts('{\n  // 枚举: admin | user\n  "roles": ["admin"]\n}'),
+      [
+        'export interface Root {',
+        '  roles: Role[];',
+        '}',
+        '',
+        'export enum Role {',
+        '  Admin = "admin",',
+        '  User = "user"',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('directive is removed while the remaining comment is kept', () => {
+    assert.equal(
+      ts('{\n  // 用户状态\n  // 枚举: active | inactive\n  "status": "active" // 当前值\n}'),
+      [
+        'export interface Root {',
+        '  /** 用户状态 */',
+        '  status: Status; // 当前值',
+        '}',
+        '',
+        'export enum Status {',
+        '  Active = "active",',
+        '  Inactive = "inactive"',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('comments without a value list are left untouched', () => {
+    assert.equal(
+      ts('{\n  // 枚举类型字段\n  "status": "active"\n}'),
+      [
+        'export interface Root {',
+        '  /** 枚举类型字段 */',
+        '  status: string;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('inference still works when comments are disabled', () => {
+    assert.equal(
+      ts('{\n  // 枚举: active | inactive\n  "status": "active"\n}', {
+        keepComments: false
+      }),
+      [
+        'export interface Root {',
+        '  status: Status;',
+        '}',
+        '',
+        'export enum Status {',
+        '  Active = "active",',
+        '  Inactive = "inactive"',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('inline nested enums are still declared', () => {
+    assert.equal(
+      ts('{\n  "inner": {\n    // 枚举: a | b\n    "status": "a"\n  }\n}', {
+        extractNestedTypes: false
+      }),
+      [
+        'export interface Root {',
+        '  inner: {',
+        '    status: Status;',
+        '  };',
+        '}',
+        '',
+        'export enum Status {',
+        '  A = "a",',
+        '  B = "b"',
+        '}'
+      ].join('\n')
+    );
+  });
+test('boolean enum values fall back to a literal union', () => {
+    assert.equal(
+      ts('{\n  // 枚举: true | false\n  "enabled": true\n}'),
+      [
+        'export interface Root {',
+        '  enabled: Enabled;',
+        '}',
+        '',
+        'export type Enabled = true | false;'
       ].join('\n')
     );
   });

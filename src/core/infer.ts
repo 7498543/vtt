@@ -1,3 +1,4 @@
+import { enumSignature, findEnumDirective, type EnumNode } from './enum';
 import type { ParsedDocument, SourceEntry, SourceValue } from './parser';
 
 export type PrimitiveName = 'string' | 'number' | 'boolean' | 'null' | 'undefined';
@@ -15,7 +16,8 @@ export type TypeNode =
   | { kind: 'unknown' }
   | { kind: 'array'; element: TypeNode }
   | { kind: 'object'; fields: TypeField[] }
-  | { kind: 'union'; members: TypeNode[] };
+  | { kind: 'union'; members: TypeNode[] }
+  | EnumNode;
 
 const PRIMITIVE: Record<Exclude<PrimitiveName, 'null' | 'undefined'>, TypeNode> = {
   string: { kind: 'primitive', name: 'string' },
@@ -60,13 +62,34 @@ function inferObject(entries: SourceEntry[]): TypeNode {
   const byKey = new Map<string, TypeField>();
 
   for (const entry of entries) {
-    const type = inferValue(entry.value);
+    const leadingHint = findEnumDirective(entry.leading);
+    const trailingHint = entry.trailing
+      ? findEnumDirective([entry.trailing])
+      : undefined;
+
+    let type = inferValue(entry.value);
+    let leading = entry.leading;
+    let trailing = entry.trailing;
+
+    const enumNode = leadingHint?.definition ?? trailingHint?.definition;
+    if (enumNode) {
+      if (type.kind === 'array' && canCarryEnum(type.element)) {
+        type = { kind: 'array', element: enumNode };
+        leading = leadingHint ? leadingHint.cleanedComments : leading;
+        if (trailingHint) trailing = trailingHint.cleanedComments[0];
+      } else if (canCarryEnum(type)) {
+        type = enumNode;
+        leading = leadingHint ? leadingHint.cleanedComments : leading;
+        if (trailingHint) trailing = trailingHint.cleanedComments[0];
+      }
+    }
+
     const existing = byKey.get(entry.key);
     if (existing) {
       // Duplicate keys in one literal: keep a conservative union of both.
       existing.type = mergeTypes([existing.type, type]);
-      if (entry.trailing) {
-        existing.trailing = existing.trailing ? `${existing.trailing}\n${entry.trailing}` : entry.trailing;
+      if (trailing) {
+        existing.trailing = existing.trailing ? `${existing.trailing}\n${trailing}` : trailing;
       }
       continue;
     }
@@ -75,14 +98,20 @@ function inferObject(entries: SourceEntry[]): TypeNode {
       key: entry.key,
       type,
       optional: false,
-      leading: entry.leading,
-      trailing: entry.trailing
+      leading,
+      trailing
     };
     byKey.set(entry.key, field);
     fields.push(field);
   }
 
   return { kind: 'object', fields };
+}
+
+function canCarryEnum(type: TypeNode): boolean {
+  if (type.kind === 'unknown') return true;
+  if (type.kind !== 'primitive') return false;
+  return type.name === 'string' || type.name === 'number' || type.name === 'boolean';
 }
 
 /**
@@ -115,7 +144,7 @@ export function mergeTypes(types: TypeNode[]): TypeNode {
       if (arrays.length === 0) order.push('array');
       arrays.push(type);
     } else {
-      const signature = primitiveSignature(type);
+      const signature = typeSignature(type);
       if (!order.includes(signature)) {
         order.push(signature);
         others.push(type);
@@ -132,20 +161,13 @@ export function mergeTypes(types: TypeNode[]): TypeNode {
         element: mergeTypes(arrays.map((array) => array.element))
       });
     } else {
-      const found = others.find((type) => primitiveSignature(type) === item);
+      const found = others.find((type) => typeSignature(type) === item);
       if (found) merged.push(found);
     }
   }
 
   if (merged.length === 1) return merged[0];
   return { kind: 'union', members: merged };
-}
-
-function primitiveSignature(type: TypeNode): string {
-  if (type.kind === 'primitive') return `primitive:${type.name}`;
-  if (type.kind === 'unknown') return 'unknown';
-  if (type.kind === 'array') return 'array';
-  return 'object';
 }
 
 function mergeObjects(objects: Array<{ kind: 'object'; fields: TypeField[] }>): TypeNode {
@@ -213,5 +235,7 @@ export function typeSignature(type: TypeNode): string {
         .join(',')}}`;
     case 'union':
       return `u(${type.members.map(typeSignature).sort().join('|')})`;
+    case 'enum':
+      return enumSignature(type);
   }
 }

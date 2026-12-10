@@ -2,7 +2,7 @@
   "name": "to-ts",
   "displayName": "To TS · 选中即类型",
   "description": "把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可选保留注释、快捷键与多种输出方式。",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "publisher": "qy",
   "license": "MIT",
   "repository": {
@@ -138,7 +138,7 @@
         "toTs.keepComments": {
           "type": "boolean",
           "default": true,
-          "description": "保留 JSONC / JS 对象字面量中的注释，并输出为 JSDoc 或行尾注释。"
+          "description": "保留 JSONC / JS 对象字面量中的注释，并输出为 JSDoc 或行尾注释。关闭后不输出注释，但注释中的枚举声明仍会参与推演。"
         },
         "toTs.indentSize": {
           "type": "number",
@@ -189,6 +189,37 @@
           "type": "boolean",
           "default": true,
           "description": "结构完全相同的类型复用同一个名称，避免重复声明。"
+        },
+        "toTs.arrayStyle": {
+          "type": "string",
+          "enum": [
+            "bracket",
+            "generic"
+          ],
+          "enumDescriptions": [
+            "使用 T[] 写法；联合元素自动加括号，如 (string | number)[]",
+            "使用 Array<T> 写法，如 Array<string>"
+          ],
+          "default": "bracket",
+          "description": "数组类型的书写风格。"
+        },
+        "toTs.extractNestedTypes": {
+          "type": "boolean",
+          "default": true,
+          "description": "把嵌套对象和数组元素拆成独立的类型声明；关闭后在字段中内联对象结构。"
+        },
+        "toTs.enumStyle": {
+          "type": "string",
+          "enum": [
+            "enum",
+            "union"
+          ],
+          "enumDescriptions": [
+            "生成 TypeScript enum",
+            "生成字符串/数字字面量联合类型"
+          ],
+          "default": "enum",
+          "description": "注释中的枚举声明推演成 enum 还是字面量联合类型。"
         },
         "toTs.outputMode": {
           "type": "string",

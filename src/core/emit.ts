@@ -1,5 +1,13 @@
+import { enumSignature, type EnumNode, type EnumValue } from './enum';
 import { typeSignature, type TypeField, type TypeNode } from './infer';
-import { quoteKey, singularize, toTypeName } from './naming';
+import {
+  isReservedTypeName,
+  isValidIdentifier,
+  quoteKey,
+  quoteString,
+  singularize,
+  toTypeName
+} from './naming';
 
 export interface EmitOptions {
   rootName: string;
@@ -14,6 +22,12 @@ export interface EmitOptions {
   optionalWhenMissing: boolean;
   singularizeNames: boolean;
   dedupeTypes: boolean;
+  /** `User[]` vs `Array<User>`. */
+  arrayStyle: 'bracket' | 'generic';
+  /** Extract nested object/array element shapes as named declarations. */
+  extractNestedTypes: boolean;
+  /** Render comment-inferred enums as `enum` or as literal unions. */
+  enumStyle: 'enum' | 'union';
 }
 
 export interface EmitResult {
@@ -22,17 +36,27 @@ export interface EmitResult {
   typeCount: number;
 }
 
-interface Declaration {
+interface ObjectDeclaration {
+  kind: 'object';
   name: string;
   type: { kind: 'object'; fields: TypeField[] };
   comments: string[];
 }
+
+interface EnumDeclaration {
+  kind: 'enum';
+  name: string;
+  type: EnumNode;
+}
+
+type Declaration = ObjectDeclaration | EnumDeclaration;
 
 class Emitter {
   private readonly declarations: Declaration[] = [];
   private readonly rendered: string[] = [];
   private readonly usedNames = new Set<string>();
   private readonly nameBySignature = new Map<string, string>();
+  private readonly enumNameBySignature = new Map<string, string>();
   private readonly indent: string;
   private readonly quote: '"' | "'";
   private rootName = 'Root';
@@ -51,13 +75,14 @@ class Emitter {
         this.nameBySignature.set(typeSignature(root), this.rootName);
       }
       this.declarations.push({
+        kind: 'object',
         name: this.rootName,
         type: root,
         comments: this.options.keepComments ? rootComments : []
       });
       this.flushDeclarations();
     } else {
-      const expr = this.typeExpr(root, `${this.rootName}Item`);
+      const expr = this.typeExpr(root, `${this.rootName}Item`, '');
       const commentBlock = this.options.keepComments
         ? this.formatComment(rootComments.join('\n'), '')
         : [];
@@ -77,15 +102,19 @@ class Emitter {
   private flushDeclarations(): void {
     while (this.cursor < this.declarations.length) {
       const declaration = this.declarations[this.cursor++];
-      this.rendered.push(this.renderObjectDeclaration(declaration));
+      this.rendered.push(
+        declaration.kind === 'enum'
+          ? this.renderEnumDeclaration(declaration)
+          : this.renderObjectDeclaration(declaration)
+      );
     }
   }
 
-  private renderObjectDeclaration(declaration: Declaration): string {
+  private renderObjectDeclaration(declaration: ObjectDeclaration): string {
     const commentBlock = this.options.keepComments
       ? this.formatComment(declaration.comments.join('\n'), '')
       : [];
-    const fields = this.renderFields(declaration.type.fields);
+    const fields = this.renderFields(declaration.type.fields, this.indent);
     const semi = this.options.semicolons ? ';' : '';
 
     let body: string[];
@@ -106,16 +135,60 @@ class Emitter {
     return [...commentBlock, ...body].join('\n');
   }
 
-  private renderFields(fields: TypeField[]): string[] {
+  private renderEnumDeclaration(declaration: EnumDeclaration): string {
+    const { name, type } = declaration;
+    const semi = this.options.semicolons ? ';' : '';
+
+    // TypeScript enums only accept number/string members; a boolean-valued
+// directive therefore falls back to a literal union even in `enum` mode.
+    const useUnion =
+      this.options.enumStyle === 'union' ||
+      type.members.some((member) => typeof member.value === 'boolean');
+    if (useUnion) {
+      const seen = new Set<string>();
+      const values: string[] = [];
+      for (const member of type.members) {
+        const key = `${typeof member.value}:${String(member.value)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        values.push(this.renderEnumValue(member.value));
+      }
+      return `${this.exportKeyword()}type ${name} = ${values.join(' | ')}${semi}`;
+    }
+
+    const lines = [`${this.exportKeyword()}enum ${name} {`];
+    type.members.forEach((member, index) => {
+      const comma = index < type.members.length - 1 ? ',' : '';
+      lines.push(
+        `${this.indent}${this.renderEnumMemberName(member.name)} = ${this.renderEnumValue(member.value)}${comma}`
+      );
+    });
+    lines.push('}');
+    return lines.join('\n');
+  }
+
+  private renderEnumMemberName(name: string): string {
+    return isValidIdentifier(name) && !isReservedTypeName(name)
+      ? name
+      : quoteKey(name, this.quote);
+  }
+
+  private renderEnumValue(value: EnumValue): string {
+    if (typeof value === 'string') return quoteString(value, this.quote);
+    if (typeof value === 'boolean') return value ? 'true' : 'false';
+    return String(value);
+  }
+
+  private renderFields(fields: TypeField[], indent: string): string[] {
     const lines: string[] = [];
     const semi = this.options.semicolons ? ';' : '';
 
     for (const field of fields) {
-      const type = this.typeExpr(field.type, field.key);
+      const type = this.typeExpr(field.type, field.key, indent);
       const optional = field.optional && this.options.optionalWhenMissing ? '?' : '';
       const readonly = this.options.readonly ? 'readonly ' : '';
 
-      let trailing = this.options.keepComments ? field.trailing : undefined;
+      const trailing = this.options.keepComments ? field.trailing : undefined;
       const multiLineTrailing = trailing && trailing.includes('\n') ? trailing : undefined;
       const inlineTrailing = trailing && !trailing.includes('\n')
         ? trailing.replace(/\s+/g, ' ').trim()
@@ -126,19 +199,19 @@ class Emitter {
       if (multiLineTrailing) docParts.push(multiLineTrailing);
 
       if (docParts.length > 0) {
-        const doc = this.formatComment(docParts.join('\n'), this.indent);
+        const doc = this.formatComment(docParts.join('\n'), indent);
         if (doc.length > 0) lines.push(...doc);
       }
 
       const key = quoteKey(field.key, this.quote);
       const trailingSuffix = inlineTrailing ? ` // ${inlineTrailing}` : '';
-      lines.push(`${this.indent}${readonly}${key}${optional}: ${type}${semi}${trailingSuffix}`);
+      lines.push(`${indent}${readonly}${key}${optional}: ${type}${semi}${trailingSuffix}`);
     }
 
     return lines;
   }
 
-  private typeExpr(type: TypeNode, suggestion: string): string {
+  private typeExpr(type: TypeNode, suggestion: string, indent: string): string {
     switch (type.kind) {
       case 'primitive':
         return type.name;
@@ -146,26 +219,39 @@ class Emitter {
         return 'unknown';
       case 'object':
         if (type.fields.length === 0) return 'Record<string, unknown>';
-        return this.nameObject(type, suggestion);
+        return this.options.extractNestedTypes
+          ? this.nameObject(type, suggestion)
+          : this.inlineObject(type, indent);
+      case 'enum':
+        return this.nameEnum(type, suggestion);
       case 'array': {
         const elementSuggestion =
-          type.element.kind !== 'array' && this.containsObject(type.element) && this.options.singularizeNames
+          type.element.kind !== 'array' &&
+          this.options.singularizeNames &&
+          this.containsNamedType(type.element)
             ? singularize(suggestion)
             : suggestion;
-        const inner = this.typeExpr(type.element, elementSuggestion);
+        const inner = this.typeExpr(type.element, elementSuggestion, indent);
+        if (this.options.arrayStyle === 'generic') return `Array<${inner}>`;
         return type.element.kind === 'union' ? `(${inner})[]` : `${inner}[]`;
       }
       case 'union':
         return type.members
-          .map((member) => this.typeExpr(member, suggestion))
+          .map((member) => this.typeExpr(member, suggestion, indent))
           .join(' | ');
     }
   }
 
-  private containsObject(type: TypeNode): boolean {
-    if (type.kind === 'object') return true;
-    if (type.kind === 'union') return type.members.some((member) => this.containsObject(member));
-    if (type.kind === 'array') return this.containsObject(type.element);
+  private inlineObject(type: { kind: 'object'; fields: TypeField[] }, indent: string): string {
+    const innerIndent = indent + this.indent;
+    const lines = this.renderFields(type.fields, innerIndent);
+    return `{\n${lines.join('\n')}\n${indent}}`;
+  }
+
+  private containsNamedType(type: TypeNode): boolean {
+    if (type.kind === 'object' || type.kind === 'enum') return true;
+    if (type.kind === 'union') return type.members.some((member) => this.containsNamedType(member));
+    if (type.kind === 'array') return this.containsNamedType(type.element);
     return false;
   }
 
@@ -178,7 +264,23 @@ class Emitter {
 
     const name = this.uniqueName(toTypeName(suggestion, 'Item'));
     if (this.options.dedupeTypes) this.nameBySignature.set(signature, name);
-    this.declarations.push({ name, type, comments: [] });
+    this.declarations.push({ kind: 'object', name, type, comments: [] });
+    return name;
+  }
+
+  private nameEnum(type: EnumNode, suggestion: string): string {
+    const signature = enumSignature(type);
+    if (this.options.dedupeTypes) {
+      const existing = this.enumNameBySignature.get(signature);
+      if (existing) return existing;
+    }
+
+    const base = type.explicitName
+      ? toTypeName(type.explicitName, 'Enum')
+      : toTypeName(suggestion, 'Enum');
+    const name = this.uniqueName(base);
+    if (this.options.dedupeTypes) this.enumNameBySignature.set(signature, name);
+    this.declarations.push({ kind: 'enum', name, type });
     return name;
   }
 

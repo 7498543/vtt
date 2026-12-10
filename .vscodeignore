@@ -3,6 +3,8 @@ src/**
 out/test/**
 node_modules/**
 dist/**
+.tmp/**
+.tmp-smoke/**
 .gitignore
 .vscodeignore
 tsconfig.json

@@ -89,6 +89,36 @@ export function singularize(word: string): string {
   return word;
 }
 
+/** Quote a string literal, always including the delimiters. */
+export function quoteString(value: string, quote: '"' | "'"): string {
+  let escaped = '';
+  for (const ch of value) {
+    switch (ch) {
+      case '\\':
+        escaped += '\\\\';
+        break;
+      case '\n':
+        escaped += '\\n';
+        break;
+      case '\r':
+        escaped += '\\r';
+        break;
+      case '\t':
+        escaped += '\\t';
+        break;
+      default: {
+        const code = ch.codePointAt(0) ?? 0;
+        if (code < 0x20 || code === 0x2028 || code === 0x2029) {
+          escaped += `\\u${code.toString(16).padStart(4, '0')}`;
+        } else {
+          escaped += ch === quote ? `\\${quote}` : ch;
+        }
+      }
+    }
+  }
+  return `${quote}${escaped}${quote}`;
+}
+
 /** Quote a property key for TypeScript, only when it is not a plain identifier. */
 export function quoteKey(key: string, quote: '"' | "'"): string {
   if (isValidIdentifier(key)) return key;

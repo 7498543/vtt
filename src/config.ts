@@ -17,6 +17,8 @@ export function readOptions(rootName?: string): ConvertOptions {
   const declarationKind = config.get<string>('declarationKind', 'interface');
   const quoteStyle = config.get<string>('quoteStyle', 'double');
   const indentSize = config.get<number>('indentSize', 2);
+  const arrayStyle = config.get<string>('arrayStyle', 'bracket');
+  const enumStyle = config.get<string>('enumStyle', 'enum');
 
   return {
     rootName: rootName ?? config.get<string>('rootTypeName', 'Root'),
@@ -30,7 +32,10 @@ export function readOptions(rootName?: string): ConvertOptions {
     readonly: config.get<boolean>('readonly', false),
     optionalWhenMissing: config.get<boolean>('optionalWhenMissing', true),
     singularizeNames: config.get<boolean>('singularizeNames', true),
-    dedupeTypes: config.get<boolean>('dedupeTypes', true)
+    dedupeTypes: config.get<boolean>('dedupeTypes', true),
+    arrayStyle: arrayStyle === 'generic' ? 'generic' : 'bracket',
+    extractNestedTypes: config.get<boolean>('extractNestedTypes', true),
+    enumStyle: enumStyle === 'union' ? 'union' : 'enum'
   };
 }
 
