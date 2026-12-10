@@ -1,8 +1,8 @@
 {
-  "name": "to-ts",
-  "displayName": "To TS · 选中即类型",
-  "description": "把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可选保留注释、快捷键与多种输出方式。",
-  "version": "0.2.0",
+  "name": "vtt",
+  "displayName": "VTT",
+  "description": "VTT：把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可配置数组写法、嵌套类型、注释与枚举推演。",
+  "version": "1.0.0",
   "publisher": "qy",
   "license": "MIT",
   "repository": {
@@ -36,37 +36,37 @@
       {
         "command": "toTs.convert",
         "title": "转换为 TypeScript 类型",
-        "category": "To TS"
+        "category": "VTT"
       },
       {
         "command": "toTs.convertWithName",
         "title": "转换为 TypeScript 类型（自定义名称）",
-        "category": "To TS"
+        "category": "VTT"
       },
       {
         "command": "toTs.convertClipboard",
         "title": "从剪贴板转换为 TypeScript 类型",
-        "category": "To TS"
+        "category": "VTT"
       },
       {
         "command": "toTs.convertFile",
         "title": "转换当前文件为 TypeScript 类型",
-        "category": "To TS"
+        "category": "VTT"
       },
       {
         "command": "toTs.toggleKeepComments",
         "title": "切换是否保留注释",
-        "category": "To TS"
+        "category": "VTT"
       },
       {
         "command": "toTs.openSettings",
-        "title": "打开 To TS 设置",
-        "category": "To TS"
+        "title": "打开 VTT 设置",
+        "category": "VTT"
       },
       {
         "command": "toTs.openKeybindings",
-        "title": "配置 To TS 快捷键",
-        "category": "To TS"
+        "title": "配置 VTT 快捷键",
+        "category": "VTT"
       }
     ],
     "keybindings": [
@@ -110,7 +110,7 @@
       ]
     },
     "configuration": {
-      "title": "To TS",
+      "title": "VTT",
       "properties": {
         "toTs.rootTypeName": {
           "type": "string",

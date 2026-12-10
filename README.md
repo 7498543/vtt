@@ -1,4 +1,4 @@
-# To TS · 选中即类型
+# VTT · 选中即类型
 
 把 **JSON / JSONC / JavaScript 对象字面量**一键转换成 TypeScript 类型。
 
@@ -62,11 +62,11 @@ export interface Profile {
 
 ### 方式一：安装 VSIX
 
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/to-ts-0.2.0.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.0.0.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension to-ts-0.2.0.vsix
+   code --install-extension dist/vtt-1.0.0.vsix
    ```
 
 ### 方式二：从源码调试
@@ -87,14 +87,14 @@ npm run compile
 | 剪贴板 → 新文档 | 无选区时按 `Ctrl+Alt+T`，或执行“从剪贴板转换为 TypeScript 类型” |
 | 整个 JSON 文件 → 新文档 | 编辑器右键“转换当前文件”，或资源管理器右键 `.json` 文件 |
 | 切换保留注释 | 命令面板执行“切换是否保留注释” |
-| 打开设置 / 配置快捷键 | 命令面板执行“打开 To TS 设置” / “配置 To TS 快捷键” |
+| 打开设置 / 配置快捷键 | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键” |
 
-所有命令都在命令面板中以 `To TS` 分类出现，例如：
+所有命令都在命令面板中以 `VTT` 分类出现，例如：
 
-- `To TS: 转换为 TypeScript 类型`
-- `To TS: 转换为 TypeScript 类型（自定义名称）`
-- `To TS: 从剪贴板转换为 TypeScript 类型`
-- `To TS: 转换当前文件为 TypeScript 类型`
+- `VTT: 转换为 TypeScript 类型`
+- `VTT: 转换为 TypeScript 类型（自定义名称）`
+- `VTT: 从剪贴板转换为 TypeScript 类型`
+- `VTT: 转换当前文件为 TypeScript 类型`
 
 ### 输出方式
 
@@ -116,7 +116,9 @@ npm run compile
 
 ## 配置
 
-在 VS Code 设置中搜索 `To TS`，或修改 `settings.json`：
+在 VS Code 设置中搜索 `VTT`，或修改 `settings.json`：
+
+> 设置键与命令 ID 仍沿用 `toTs.` 前缀，这样从旧版本升级时已有配置和自定义快捷键可以继续生效；命令面板与设置界面统一显示为 **VTT**。
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
@@ -156,7 +158,7 @@ npm run compile
 
 ### 自定义快捷键
 
-1. 打开命令面板，执行 `To TS: 配置 To TS 快捷键`；
+1. 打开命令面板，执行 `VTT: 配置 VTT 快捷键`；
 2. 或直接编辑 `keybindings.json`：
 
 ```json
@@ -244,7 +246,7 @@ npm run compile      # 编译到 out/
 npm run watch        # 监听编译
 npm run typecheck    # 仅做类型检查
 npm test             # node:test 单元测试（57 项）
-npm run vsix         # 打包 dist/to-ts-0.2.0.vsix
+npm run vsix         # 打包 dist/vtt-1.0.0.vsix
 ```
 
 目录结构：

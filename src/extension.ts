@@ -12,7 +12,7 @@ import {
   type OutputMode
 } from './config';
 
-const EXTENSION_ID = 'qy.to-ts';
+const EXTENSION_ID = 'qy.vtt';
 const MAX_SOURCE_LENGTH = 8 * 1024 * 1024;
 
 interface ConvertRequest {
@@ -64,12 +64,12 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   try {
     input = await resolveInput(request);
   } catch (error) {
-    void vscode.window.showErrorMessage(`To TS：${messageOf(error)}`);
+    void vscode.window.showErrorMessage(`VTT：${messageOf(error)}`);
     return;
   }
 
   if (input.text.length > MAX_SOURCE_LENGTH) {
-    void vscode.window.showErrorMessage('To TS：内容过大（超过 8 MB），请缩小选中范围后再试。');
+    void vscode.window.showErrorMessage('VTT：内容过大（超过 8 MB），请缩小选中范围后再试。');
     return;
   }
 
@@ -98,7 +98,7 @@ async function runConvert(request: ConvertRequest): Promise<void> {
     typeCount = result.typeCount;
   } catch (error) {
     const detail = formatParseError(error);
-    void vscode.window.showErrorMessage(`To TS：无法解析内容。${detail}`);
+    void vscode.window.showErrorMessage(`VTT：无法解析内容。${detail}`);
     return;
   }
 
@@ -108,7 +108,7 @@ async function runConvert(request: ConvertRequest): Promise<void> {
 
   if (resolvedMode === 'clipboard') {
     await vscode.env.clipboard.writeText(code);
-    vscode.window.setStatusBarMessage(`To TS：${summary}，已复制到剪贴板`, 4000);
+    vscode.window.setStatusBarMessage(`VTT：${summary}，已复制到剪贴板`, 4000);
     return;
   }
 
@@ -118,14 +118,14 @@ async function runConvert(request: ConvertRequest): Promise<void> {
       language: 'typescript'
     });
     await vscode.window.showTextDocument(document, { preview: false });
-    vscode.window.setStatusBarMessage(`To TS：${summary}`, 4000);
+    vscode.window.setStatusBarMessage(`VTT：${summary}`, 4000);
     return;
   }
 
   const editor = input.editor ?? vscode.window.activeTextEditor;
   if (!editor) {
     await vscode.env.clipboard.writeText(code);
-    vscode.window.setStatusBarMessage(`To TS：${summary}，已复制到剪贴板`, 4000);
+    vscode.window.setStatusBarMessage(`VTT：${summary}，已复制到剪贴板`, 4000);
     return;
   }
 
@@ -140,7 +140,7 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   });
 
   if (!applied) {
-    void vscode.window.showErrorMessage('To TS：写入编辑器失败，请重试。');
+    void vscode.window.showErrorMessage('VTT：写入编辑器失败，请重试。');
     return;
   }
 
@@ -150,7 +150,7 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   const inserted = new vscode.Selection(start, end);
   editor.selection = inserted;
   editor.revealRange(inserted, vscode.TextEditorRevealType.InCenterIfOutsideViewport);
-  vscode.window.setStatusBarMessage(`To TS：${summary}`, 4000);
+  vscode.window.setStatusBarMessage(`VTT：${summary}`, 4000);
 }
 
 async function resolveInput(request: ConvertRequest): Promise<SelectedInput> {
@@ -219,7 +219,7 @@ async function convertFile(uri?: vscode.Uri): Promise<void> {
       text = editor.document.getText();
     }
   } catch (error) {
-    void vscode.window.showErrorMessage(`To TS：${messageOf(error)}`);
+    void vscode.window.showErrorMessage(`VTT：${messageOf(error)}`);
     return;
   }
 
@@ -240,7 +240,7 @@ async function toggleKeepComments(): Promise<void> {
 
   await config.update('keepComments', !current, target);
   vscode.window.setStatusBarMessage(
-    `To TS：已${current ? '关闭' : '开启'}“保留注释”`,
+    `VTT：已${current ? '关闭' : '开启'}“保留注释”`,
     4000
   );
 }
