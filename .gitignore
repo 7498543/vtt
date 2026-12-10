@@ -1,0 +1,10 @@
+node_modules/
+out/
+dist/
+*.vsix
+*.log
+.vscode-test/
+.tmp/
+.tmp-smoke/
+.DS_Store
+Thumbs.db

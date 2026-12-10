@@ -1,0 +1,243 @@
+{
+  "name": "to-ts",
+  "displayName": "To TS · 选中即类型",
+  "description": "把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可选保留注释、快捷键与多种输出方式。",
+  "version": "0.1.0",
+  "publisher": "qy",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/7498543/vtt.git"
+  },
+  "bugs": {
+    "url": "https://github.com/7498543/vtt/issues"
+  },
+  "homepage": "https://github.com/7498543/vtt#readme",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "json",
+    "jsonc",
+    "typescript",
+    "interface",
+    "type",
+    "convert"
+  ],
+  "icon": "media/icon.png",
+  "main": "./out/extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      {
+        "command": "toTs.convert",
+        "title": "转换为 TypeScript 类型",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.convertWithName",
+        "title": "转换为 TypeScript 类型（自定义名称）",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.convertClipboard",
+        "title": "从剪贴板转换为 TypeScript 类型",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.convertFile",
+        "title": "转换当前文件为 TypeScript 类型",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.toggleKeepComments",
+        "title": "切换是否保留注释",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.openSettings",
+        "title": "打开 To TS 设置",
+        "category": "To TS"
+      },
+      {
+        "command": "toTs.openKeybindings",
+        "title": "配置 To TS 快捷键",
+        "category": "To TS"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "toTs.convert",
+        "key": "ctrl+alt+t",
+        "mac": "cmd+alt+t",
+        "when": "editorFocus"
+      },
+      {
+        "command": "toTs.convertWithName",
+        "key": "ctrl+alt+shift+t",
+        "mac": "cmd+alt+shift+t",
+        "when": "editorFocus"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "toTs.convert",
+          "when": "editorHasSelection",
+          "group": "1_modification@10"
+        },
+        {
+          "command": "toTs.convertWithName",
+          "when": "editorHasSelection",
+          "group": "1_modification@11"
+        },
+        {
+          "command": "toTs.convertFile",
+          "when": "resourceLangId == json || resourceLangId == jsonc",
+          "group": "1_modification@12"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "toTs.convertFile",
+          "when": "resourceExtname == .json || resourceExtname == .jsonc",
+          "group": "navigation@90"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "To TS",
+      "properties": {
+        "toTs.rootTypeName": {
+          "type": "string",
+          "default": "Root",
+          "description": "根类型名称。若名称不合法会自动转换成合法的 PascalCase。"
+        },
+        "toTs.declarationKind": {
+          "type": "string",
+          "enum": [
+            "interface",
+            "type"
+          ],
+          "enumDescriptions": [
+            "使用 interface 声明对象类型",
+            "使用 type 别名声明对象类型"
+          ],
+          "default": "interface",
+          "description": "对象类型的声明方式。"
+        },
+        "toTs.exported": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否在生成的类型前添加 export 关键字。"
+        },
+        "toTs.keepComments": {
+          "type": "boolean",
+          "default": true,
+          "description": "保留 JSONC / JS 对象字面量中的注释，并输出为 JSDoc 或行尾注释。"
+        },
+        "toTs.indentSize": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 8,
+          "description": "缩进宽度（使用空格时生效）。"
+        },
+        "toTs.useTabs": {
+          "type": "boolean",
+          "default": false,
+          "description": "使用制表符缩进。"
+        },
+        "toTs.semicolons": {
+          "type": "boolean",
+          "default": true,
+          "description": "生成的成员与类型别名是否以分号结尾。"
+        },
+        "toTs.quoteStyle": {
+          "type": "string",
+          "enum": [
+            "double",
+            "single"
+          ],
+          "enumDescriptions": [
+            "使用双引号包裹非常量属性名",
+            "使用单引号包裹非常量属性名"
+          ],
+          "default": "double",
+          "description": "需要加引号的属性名使用的引号风格。"
+        },
+        "toTs.readonly": {
+          "type": "boolean",
+          "default": false,
+          "description": "为所有字段添加 readonly 修饰符。"
+        },
+        "toTs.optionalWhenMissing": {
+          "type": "boolean",
+          "default": true,
+          "description": "数组中的对象字段缺失时，把该字段标记为可选（?）。"
+        },
+        "toTs.singularizeNames": {
+          "type": "boolean",
+          "default": true,
+          "description": "数组元素类型名称使用单数形式（例如 users 生成 User）。"
+        },
+        "toTs.dedupeTypes": {
+          "type": "boolean",
+          "default": true,
+          "description": "结构完全相同的类型复用同一个名称，避免重复声明。"
+        },
+        "toTs.outputMode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "replaceSelection",
+            "insertAtCursor",
+            "newDocument",
+            "clipboard"
+          ],
+          "enumDescriptions": [
+            "智能模式：在 TS/JS 中替换选区；从 JSON 文件或剪贴板转换时新建 TypeScript 文档",
+            "始终替换当前选区",
+            "在光标处插入结果",
+            "始终打开新的 TypeScript 文档",
+            "把结果写入剪贴板"
+          ],
+          "default": "auto",
+          "description": "转换结果的输出位置。"
+        },
+        "toTs.clipboardFallback": {
+          "type": "boolean",
+          "default": true,
+          "description": "没有选中内容时，自动读取剪贴板。"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -w -p .",
+    "typecheck": "tsc -p . --noEmit",
+    "test": "npm run compile && node --test \"out/test/*.test.js\"",
+    "vsix": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --out dist",
+    "vscode:prepublish": "npm run compile"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.85.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "^7.0.2"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "galleryBanner": {
+    "color": "#173F78",
+    "theme": "dark"
+  }
+}

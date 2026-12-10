@@ -1,0 +1,29 @@
+// 用户列表接口响应
+{
+  "code": 0, // 0 表示成功
+  "message": "ok",
+  "data": {
+    "total": 2,
+    "items": [
+      {
+        "id": 1,
+        "name": "Ada",
+        "email": "ada@example.com",
+        "roles": ["admin", "editor"],
+        "profile": {
+          "avatar": "https://example.com/a.png",
+          "bio": "hello" // 个人简介
+        }
+      },
+      {
+        "id": 2,
+        "name": "Linus",
+        "email": null,
+        "roles": ["viewer"],
+        "profile": {
+          "avatar": "https://example.com/l.png"
+        }
+      }
+    ]
+  }
+}
