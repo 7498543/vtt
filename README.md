@@ -61,45 +61,46 @@ export interface Profile {
 - **保存位置可选**：写入当前编辑器、保存到选择的 `.ts` 文件，或每次转换时询问。
 - **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、源命名和保存位置等。
 - **快捷操作**：命令面板、编辑器右键菜单、资源管理器右键菜单、可自定义快捷键，以及一键切换“保留注释”。
-- **零运行时依赖**：解析、推断、生成均为本地纯 TypeScript 实现，不访问网络。
 
 ## 安装
 
 ### 方式一：安装 VSIX
 
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-2.0.0.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.0.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension dist/vtt-2.0.0.vsix
+   code --install-extension dist/vtt-1.3.0.vsix
    ```
-
-### 方式二：从源码调试
-
-```bash
-npm install
-npm run compile
-```
-
-用 VS Code 打开本仓库，按 `F5` 启动“Extension Development Host”窗口，在新窗口里打开任意 JSON 文件即可体验。
 
 ## 使用
 
-| 场景                      | 操作                                                                      |
-| ------------------------- | ------------------------------------------------------------------------- |
-| 选中内容 → 替换/新增类型  | 选中文本后按 `Ctrl+Alt+T` / `Cmd+Alt+T`，方式由 `vtt.conversionMode` 决定 |
-| 选中内容 → 自定义根类型名 | `Ctrl+Alt+Shift+T` / `Cmd+Alt+Shift+T`                                    |
-| 剪贴板 → 当前光标处插入   | 无选区时按 `Ctrl+Alt+T`，或执行“从剪贴板转换为 TypeScript 类型”           |
-| 整个 JSON 文件 → 新文档   | 编辑器右键“转换当前文件”，或资源管理器右键 `.json` 文件                   |
-| 切换保留注释              | 命令面板执行“切换是否保留注释”                                            |
-| 打开设置 / 配置快捷键     | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键”                           |
+| 场景                              | 操作                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------- |
+| 选中内容 → 按设置转换             | 选中文本后按 `Ctrl+Alt+T` / `Cmd+Alt+T`，方式由 `vtt.conversionMode` 决定                |
+| 选中内容 → 强制转换为 `type`      | `Ctrl+Alt+V` 后按 `T`，或右键 `VTT` → “转换为 Type”                                      |
+| 选中内容 → 强制转换为 `interface` | `Ctrl+Alt+V` 后按 `I`，或右键 `VTT` → “转换为 Interface”                                 |
+| 选中内容 → 自定义根类型名         | `Ctrl+Alt+Shift+T` / `Cmd+Alt+Shift+T`                                                   |
+| 选中内容 → 保存到新文件           | `Ctrl+Alt+V` 后按 `N`，或右键 `VTT` → “转换到文件…”                                      |
+| 剪贴板 → 当前光标处插入           | 无选区时按 `Ctrl+Alt+T`；或 `Ctrl+Alt+V` 后按 `V`；或右键 `VTT` → “从剪贴板转换（粘贴）” |
+| 整个 JSON 文件 → 新文档           | 编辑器右键 `VTT` → “转换当前文件”，或资源管理器右键 `.json` 文件                         |
+| 切换保留注释                      | 命令面板执行“切换是否保留注释”                                                           |
+| 打开设置 / 配置快捷键             | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键”                                          |
+
+> `Ctrl+Alt+V` 是 VTT 的快捷键前缀，单独按下后需要再按 `T` / `I` / `N` / `V`。使用前缀而不是裸字母，是为了不干扰正常输入。`Ctrl+Alt+T` 仍可直接执行“按设置转换”。
 
 所有命令都在命令面板中以 `VTT` 分类出现，例如：
 
-- `VTT: 转换为 TypeScript 类型`
+- `VTT: 转换为 TypeScript 类型（按设置）`
+- `VTT: 转换为 Type`
+- `VTT: 转换为 Interface`
 - `VTT: 转换为 TypeScript 类型（自定义名称）`
-- `VTT: 从剪贴板转换为 TypeScript 类型`
+- `VTT: 转换并保存到新文件`
+- `VTT: 转换到文件…`
+- `VTT: 从剪贴板转换（粘贴）`
 - `VTT: 转换当前文件为 TypeScript 类型`
+
+编辑器中右键选择 `VTT` 子菜单，可以快速选择 type / interface、转换到文件、转换整个 JSON 文件或粘贴转换；资源管理器中的 `.json` / `.jsonc` 文件也有“转换当前文件”。
 
 ### 保存位置与转换方式
 
@@ -131,7 +132,7 @@ npm run compile
 
 在 VS Code 设置中搜索 `VTT`，或修改 `settings.json`：
 
-> 2.0.0 起命令 ID 与设置键统一使用 `vtt.` 前缀，不再兼容旧版 `toTs.*` 配置；升级后请同步更新自定义快捷键与 `settings.json`。
+> 1.2.1 起命令 ID 与设置键统一使用 `vtt.` 前缀，不再兼容旧版 `toTs.*` 配置；升级后请同步更新自定义快捷键与 `settings.json`。
 
 | 配置项                    | 类型                               | 默认值      | 说明                                                     |
 | ------------------------- | ---------------------------------- | ----------- | -------------------------------------------------------- |
@@ -185,12 +186,34 @@ npm run compile
     "when": "editorFocus"
   },
   {
+    "key": "ctrl+alt+v t",
+    "command": "vtt.convertType",
+    "when": "editorFocus"
+  },
+  {
+    "key": "ctrl+alt+v i",
+    "command": "vtt.convertInterface",
+    "when": "editorFocus"
+  },
+  {
+    "key": "ctrl+alt+v n",
+    "command": "vtt.convertNewFile",
+    "when": "editorFocus"
+  },
+  {
+    "key": "ctrl+alt+v v",
+    "command": "vtt.convertClipboard",
+    "when": "editorFocus"
+  },
+  {
     "key": "ctrl+alt+shift+t",
     "command": "vtt.convertWithName",
     "when": "editorFocus"
   }
 ]
 ```
+
+如果不想使用前缀，也可以把 `key` 改成任意不冲突的组合键，例如 `ctrl+alt+1` 绑定 `vtt.convertType`。
 
 ## 注释规则
 
@@ -253,38 +276,6 @@ export type UserState = 'active' | 'disabled';
 ```
 
 数组字段上的枚举会自动使用单数名：`roles` + `枚举: admin | user` → `roles: Role[]`。
-
-## 开发
-
-```bash
-npm install          # 安装开发依赖
-npm run compile      # 编译到 out/
-npm run watch        # 监听编译
-npm run typecheck    # 仅做类型检查
-npm run format       # 用 Prettier 格式化全仓库
-npm run format:check # 校验格式（CI 使用）
-npm test             # node:test 单元测试（62 项）
-npm run vsix         # 打包 dist/vtt-2.0.0.vsix
-```
-
-代码风格由 `.prettierrc.json` 统一（单引号、无行尾逗号、100 列、LF 行尾），`npm run lint` 会依次执行类型检查与格式校验。仓库自带 `.vscode/settings.json`，保存时自动格式化，并推荐安装 Prettier 与 EditorConfig 扩展。
-
-目录结构：
-
-```text
-src/
-  extension.ts        VS Code 命令、输入输出、剪贴板与编辑器集成
-  config.ts           读取 VS Code 配置
-  core/
-    parser.ts         JSON / JSONC / JS 对象字面量解析器（保留注释）
-    infer.ts          类型推断与数组合并
-    enum.ts           从注释声明推演枚举
-    naming.ts         类型名、单数化、属性名转义
-    emit.ts           生成 interface / type / enum 文本
-    convert.ts        组合入口
-  test/convert.test.ts
-examples/             可直接试用的示例
-```
 
 ## 已知限制
 

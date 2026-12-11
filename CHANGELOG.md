@@ -1,6 +1,18 @@
 # Changelog
 
-## 2.0.0
+## 1.3.0
+
+新增转换快捷键与右键菜单。
+
+- 新增 `vtt.convertType` / `vtt.convertInterface`：无需改设置即可强制生成 `type` 或 `interface`。
+- 新增 `vtt.convertNewFile`（`Ctrl+Alt+V` 后按 `N`）：转换并保存到新文件。
+- 新增 `vtt.convertToFile`：从右键菜单“转换到文件…”。
+- 新增 `vtt.convertClipboard` 快捷键：`Ctrl+Alt+V` 后按 `V`，粘贴剪贴板并在光标处转换。
+- VTT 快捷键前缀为 `Ctrl+Alt+V`（macOS `Cmd+Alt+V`），再按 `T` / `I` / `N` / `V`；保留 `Ctrl+Alt+T` 作为“按设置转换”的单击快捷键。
+- 编辑器右键菜单改为 `VTT` 子菜单，包含按设置转换、转换为 Type、转换为 Interface、转换到文件、转换当前 JSON 文件、粘贴转换与设置入口。
+- README 同步补充快捷键、右键菜单与自定义键位示例。
+
+## 1.2.1
 
 统一使用 `vtt` 前缀，并补齐项目格式化配置。
 

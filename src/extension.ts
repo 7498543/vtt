@@ -7,7 +7,8 @@ import {
   readConversionMode,
   readOptions,
   readSaveLocation,
-  type ConversionMode
+  type ConversionMode,
+  type SaveLocation
 } from './config';
 const EXTENSION_ID = 'qy.vtt';
 const MAX_SOURCE_LENGTH = 8 * 1024 * 1024;
@@ -15,8 +16,12 @@ const MAX_SOURCE_LENGTH = 8 * 1024 * 1024;
 /** Command IDs registered in package.json. */
 const COMMAND_IDS = {
   convert: 'vtt.convert',
+  convertType: 'vtt.convertType',
+  convertInterface: 'vtt.convertInterface',
   convertWithName: 'vtt.convertWithName',
   convertClipboard: 'vtt.convertClipboard',
+  convertNewFile: 'vtt.convertNewFile',
+  convertToFile: 'vtt.convertToFile',
   convertFile: 'vtt.convertFile',
   toggleKeepComments: 'vtt.toggleKeepComments',
   openSettings: 'vtt.openSettings',
@@ -30,6 +35,10 @@ interface ConvertRequest {
   clipboard?: boolean;
   /** Ask for a root type name. */
   promptForName?: boolean;
+  /** Force the declaration shape for this invocation. */
+  declarationKind?: 'type' | 'interface';
+  /** Force a destination for this invocation. */
+  saveLocation?: SaveLocation;
   /** Output defaults to a new document (e.g. for a whole file). */
   forceNewDocument?: boolean;
 }
@@ -56,11 +65,23 @@ interface DestinationPick extends vscode.QuickPickItem {
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand(COMMAND_IDS.convert, () => runConvert({})),
+    vscode.commands.registerCommand(COMMAND_IDS.convertType, () =>
+      runConvert({ declarationKind: 'type' })
+    ),
+    vscode.commands.registerCommand(COMMAND_IDS.convertInterface, () =>
+      runConvert({ declarationKind: 'interface' })
+    ),
     vscode.commands.registerCommand(COMMAND_IDS.convertWithName, () =>
       runConvert({ promptForName: true })
     ),
     vscode.commands.registerCommand(COMMAND_IDS.convertClipboard, () =>
       runConvert({ clipboard: true })
+    ),
+    vscode.commands.registerCommand(COMMAND_IDS.convertNewFile, () =>
+      runConvert({ saveLocation: 'chooseFile' })
+    ),
+    vscode.commands.registerCommand(COMMAND_IDS.convertToFile, () =>
+      runConvert({ saveLocation: 'chooseFile' })
     ),
     vscode.commands.registerCommand(COMMAND_IDS.convertFile, (uri?: unknown) =>
       convertFile(uri instanceof vscode.Uri ? uri : undefined)
@@ -109,6 +130,10 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   if (input.sourceName) {
     options = { ...options, sourceNameOverride: input.sourceName };
   }
+  if (request.declarationKind) {
+    // Context-menu / dedicated command: override the configured declaration kind.
+    options = { ...options, declarationKind: request.declarationKind };
+  }
 
   let code: string;
   let typeName: string;
@@ -125,7 +150,9 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   }
 
   const summary = `已生成 ${typeCount} 个类型（${typeName}）`;
-  const destination = request.forceNewDocument ? 'newDocument' : await resolveDestination(input);
+  const destination = request.forceNewDocument
+    ? 'newDocument'
+    : await resolveDestination(input, request.saveLocation);
 
   if (destination === undefined) return;
 
@@ -194,8 +221,11 @@ async function resolveInput(request: ConvertRequest): Promise<SelectedInput> {
   };
 }
 
-async function resolveDestination(input: SelectedInput): Promise<Destination | undefined> {
-  const location = readSaveLocation();
+async function resolveDestination(
+  input: SelectedInput,
+  override?: SaveLocation
+): Promise<Destination | undefined> {
+  const location = override ?? readSaveLocation();
   if (location === 'ask') {
     const picked = await vscode.window.showQuickPick<DestinationPick>(
       [

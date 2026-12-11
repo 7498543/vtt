@@ -1,8 +1,8 @@
 {
   "name": "vtt",
   "displayName": "VTT",
-  "description": "VTT：把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可配置数组写法、嵌套类型、注释、枚举推演、替换/新增类型与保存位置。",
-  "version": "1.2.1",
+  "description": "VTT: vscode to TypeScript 把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可配置数组写法、嵌套类型、注释、枚举推演、替换/新增类型与保存位置。",
+  "version": "1.3.0",
   "publisher": "qy",
   "license": "BSD-3-Clause",
   "repository": {
@@ -36,7 +36,17 @@
     "commands": [
       {
         "command": "vtt.convert",
-        "title": "转换为 TypeScript 类型",
+        "title": "转换为 TypeScript 类型（按设置）",
+        "category": "VTT"
+      },
+      {
+        "command": "vtt.convertType",
+        "title": "转换为 Type",
+        "category": "VTT"
+      },
+      {
+        "command": "vtt.convertInterface",
+        "title": "转换为 Interface",
         "category": "VTT"
       },
       {
@@ -45,8 +55,18 @@
         "category": "VTT"
       },
       {
+        "command": "vtt.convertNewFile",
+        "title": "转换并保存到新文件",
+        "category": "VTT"
+      },
+      {
+        "command": "vtt.convertToFile",
+        "title": "转换到文件…",
+        "category": "VTT"
+      },
+      {
         "command": "vtt.convertClipboard",
-        "title": "从剪贴板转换为 TypeScript 类型",
+        "title": "从剪贴板转换（粘贴）",
         "category": "VTT"
       },
       {
@@ -78,6 +98,30 @@
         "when": "editorFocus"
       },
       {
+        "command": "vtt.convertType",
+        "key": "ctrl+alt+v t",
+        "mac": "cmd+alt+v t",
+        "when": "editorFocus"
+      },
+      {
+        "command": "vtt.convertInterface",
+        "key": "ctrl+alt+v i",
+        "mac": "cmd+alt+v i",
+        "when": "editorFocus"
+      },
+      {
+        "command": "vtt.convertNewFile",
+        "key": "ctrl+alt+v n",
+        "mac": "cmd+alt+v n",
+        "when": "editorFocus"
+      },
+      {
+        "command": "vtt.convertClipboard",
+        "key": "ctrl+alt+v v",
+        "mac": "cmd+alt+v v",
+        "when": "editorFocus"
+      },
+      {
         "command": "vtt.convertWithName",
         "key": "ctrl+alt+shift+t",
         "mac": "cmd+alt+shift+t",
@@ -87,19 +131,52 @@
     "menus": {
       "editor/context": [
         {
-          "command": "vtt.convert",
-          "when": "editorHasSelection",
+          "submenu": "vtt.menu",
+          "when": "editorTextFocus",
           "group": "1_modification@10"
+        }
+      ],
+      "vtt.menu": [
+        {
+          "command": "vtt.convert",
+          "group": "1_convert@1"
+        },
+        {
+          "command": "vtt.convertType",
+          "group": "1_convert@2"
+        },
+        {
+          "command": "vtt.convertInterface",
+          "group": "1_convert@3"
         },
         {
           "command": "vtt.convertWithName",
-          "when": "editorHasSelection",
-          "group": "1_modification@11"
+          "group": "1_convert@4"
+        },
+        {
+          "command": "vtt.convertToFile",
+          "group": "2_file@2"
         },
         {
           "command": "vtt.convertFile",
           "when": "resourceLangId == json || resourceLangId == jsonc",
-          "group": "1_modification@12"
+          "group": "2_file@3"
+        },
+        {
+          "command": "vtt.convertClipboard",
+          "group": "3_clipboard@1"
+        },
+        {
+          "command": "vtt.toggleKeepComments",
+          "group": "4_settings@1"
+        },
+        {
+          "command": "vtt.openSettings",
+          "group": "4_settings@2"
+        },
+        {
+          "command": "vtt.openKeybindings",
+          "group": "4_settings@3"
         }
       ],
       "explorer/context": [
@@ -261,7 +338,13 @@
           "description": "没有选中内容时，自动读取剪贴板并插入当前编辑器光标处；没有打开的编辑器时新建文档。"
         }
       }
-    }
+    },
+    "submenus": [
+      {
+        "id": "vtt.menu",
+        "label": "VTT"
+      }
+    ]
   },
   "scripts": {
     "clean": "node -e \"require('node:fs').rmSync('out',{recursive:true,force:true})\"",
