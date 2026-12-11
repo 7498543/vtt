@@ -2,7 +2,7 @@
   "name": "vtt",
   "displayName": "VTT",
   "description": "VTT：把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可配置数组写法、嵌套类型、注释、枚举推演、替换/新增类型与保存位置。",
-  "version": "2.0.0",
+  "version": "1.2.1",
   "publisher": "qy",
   "license": "BSD-3-Clause",
   "repository": {
@@ -272,7 +272,8 @@
     "format:check": "prettier --check .",
     "lint": "npm run typecheck && npm run format:check",
     "test": "npm run compile && node --test \"out/test/*.test.js\"",
-    "vsix": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --out dist",
+    "vsix": "npm run compile && node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --out dist",
+    "build": "npm run lint && npm run test && npm run vsix",
     "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {
