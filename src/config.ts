@@ -4,8 +4,34 @@ import type { ConvertOptions } from './core/convert';
 export type ConversionMode = 'replace' | 'addType';
 export type SaveLocation = 'current' | 'chooseFile' | 'ask';
 
+/** Configuration section registered in package.json. */
+export const CONFIG_SECTION = 'vtt';
+
+/** Every contributed setting key, without the section prefix. */
+export const SETTING_KEYS = [
+  'rootTypeName',
+  'useSourceName',
+  'declarationKind',
+  'exported',
+  'keepComments',
+  'indentSize',
+  'useTabs',
+  'semicolons',
+  'quoteStyle',
+  'readonly',
+  'optionalWhenMissing',
+  'singularizeNames',
+  'dedupeTypes',
+  'arrayStyle',
+  'extractNestedTypes',
+  'enumStyle',
+  'conversionMode',
+  'saveLocation',
+  'clipboardFallback'
+] as const;
+
 export function readOptions(rootName?: string, preferSourceName?: boolean): ConvertOptions {
-  const config = vscode.workspace.getConfiguration('toTs');
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
 
   const declarationKind = config.get<string>('declarationKind', 'interface');
   const quoteStyle = config.get<string>('quoteStyle', 'double');
@@ -34,17 +60,21 @@ export function readOptions(rootName?: string, preferSourceName?: boolean): Conv
 }
 
 export function readConversionMode(): ConversionMode {
-  const value = vscode.workspace.getConfiguration('toTs').get<string>('conversionMode', 'replace');
+  const value = vscode.workspace
+    .getConfiguration(CONFIG_SECTION)
+    .get<string>('conversionMode', 'replace');
   return value === 'addType' ? 'addType' : 'replace';
 }
 
 export function readSaveLocation(): SaveLocation {
-  const value = vscode.workspace.getConfiguration('toTs').get<string>('saveLocation', 'current');
+  const value = vscode.workspace
+    .getConfiguration(CONFIG_SECTION)
+    .get<string>('saveLocation', 'current');
   return value === 'chooseFile' || value === 'ask' ? value : 'current';
 }
 
 export function readClipboardFallback(): boolean {
-  return vscode.workspace.getConfiguration('toTs').get<boolean>('clipboardFallback', true);
+  return vscode.workspace.getConfiguration(CONFIG_SECTION).get<boolean>('clipboardFallback', true);
 }
 
 export function isTypeScriptLike(languageId: string): boolean {

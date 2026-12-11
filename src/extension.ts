@@ -1,9 +1,7 @@
 import * as vscode from 'vscode';
+import { convertToTypeScript, formatParseError } from './core/convert';
 import {
-  convertToTypeScript,
-  formatParseError
-} from './core/convert';
-import {
+  CONFIG_SECTION,
   isTypeScriptLike,
   readClipboardFallback,
   readConversionMode,
@@ -11,9 +9,19 @@ import {
   readSaveLocation,
   type ConversionMode
 } from './config';
-
 const EXTENSION_ID = 'qy.vtt';
 const MAX_SOURCE_LENGTH = 8 * 1024 * 1024;
+
+/** Command IDs registered in package.json. */
+const COMMAND_IDS = {
+  convert: 'vtt.convert',
+  convertWithName: 'vtt.convertWithName',
+  convertClipboard: 'vtt.convertClipboard',
+  convertFile: 'vtt.convertFile',
+  toggleKeepComments: 'vtt.toggleKeepComments',
+  openSettings: 'vtt.openSettings',
+  openKeybindings: 'vtt.openKeybindings'
+} as const;
 
 interface ConvertRequest {
   /** Explicit text; used by "convert file". */
@@ -47,22 +55,22 @@ interface DestinationPick extends vscode.QuickPickItem {
 
 export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
-    vscode.commands.registerCommand('toTs.convert', () => runConvert({})),
-    vscode.commands.registerCommand('toTs.convertWithName', () =>
+    vscode.commands.registerCommand(COMMAND_IDS.convert, () => runConvert({})),
+    vscode.commands.registerCommand(COMMAND_IDS.convertWithName, () =>
       runConvert({ promptForName: true })
     ),
-    vscode.commands.registerCommand('toTs.convertClipboard', () =>
+    vscode.commands.registerCommand(COMMAND_IDS.convertClipboard, () =>
       runConvert({ clipboard: true })
     ),
-    vscode.commands.registerCommand('toTs.convertFile', (uri?: unknown) =>
+    vscode.commands.registerCommand(COMMAND_IDS.convertFile, (uri?: unknown) =>
       convertFile(uri instanceof vscode.Uri ? uri : undefined)
     ),
-    vscode.commands.registerCommand('toTs.toggleKeepComments', () => toggleKeepComments()),
-    vscode.commands.registerCommand('toTs.openSettings', () =>
+    vscode.commands.registerCommand(COMMAND_IDS.toggleKeepComments, () => toggleKeepComments()),
+    vscode.commands.registerCommand(COMMAND_IDS.openSettings, () =>
       vscode.commands.executeCommand('workbench.action.openSettings', `@ext:${EXTENSION_ID}`)
     ),
-    vscode.commands.registerCommand('toTs.openKeybindings', () =>
-      vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', 'toTs.convert')
+    vscode.commands.registerCommand(COMMAND_IDS.openKeybindings, () =>
+      vscode.commands.executeCommand('workbench.action.openGlobalKeybindings', COMMAND_IDS.convert)
     )
   );
 }
@@ -117,9 +125,7 @@ async function runConvert(request: ConvertRequest): Promise<void> {
   }
 
   const summary = `已生成 ${typeCount} 个类型（${typeName}）`;
-  const destination = request.forceNewDocument
-    ? 'newDocument'
-    : await resolveDestination(input);
+  const destination = request.forceNewDocument ? 'newDocument' : await resolveDestination(input);
 
   if (destination === undefined) return;
 
@@ -345,7 +351,7 @@ async function convertFile(uri?: vscode.Uri): Promise<void> {
 }
 
 async function toggleKeepComments(): Promise<void> {
-  const config = vscode.workspace.getConfiguration('toTs');
+  const config = vscode.workspace.getConfiguration(CONFIG_SECTION);
   const current = config.get<boolean>('keepComments', true);
   const inspected = config.inspect<boolean>('keepComments');
   const target =
@@ -354,10 +360,7 @@ async function toggleKeepComments(): Promise<void> {
       : vscode.ConfigurationTarget.Global;
 
   await config.update('keepComments', !current, target);
-  vscode.window.setStatusBarMessage(
-    `VTT：已${current ? '关闭' : '开启'}“保留注释”`,
-    4000
-  );
+  vscode.window.setStatusBarMessage(`VTT：已${current ? '关闭' : '开启'}“保留注释”`, 4000);
 }
 
 /**
@@ -370,7 +373,10 @@ interface ContextName {
   line: number;
 }
 
-function inferContextName(editor: vscode.TextEditor, selection: vscode.Selection): ContextName | undefined {
+function inferContextName(
+  editor: vscode.TextEditor,
+  selection: vscode.Selection
+): ContextName | undefined {
   const line = editor.document.lineAt(selection.start.line).text;
   const prefix = line.slice(0, selection.start.character);
   const pattern = /(?:^|\s)(?:export\s+)?(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*(?::[^=]+)?=\s*$/;
@@ -414,7 +420,11 @@ function lineIndent(editor: vscode.TextEditor, position: vscode.Position): strin
 /**
  * Keep generated declarations aligned when converting inside an indented block.
  */
-function indentForSelection(code: string, editor: vscode.TextEditor, start: vscode.Position): string {
+function indentForSelection(
+  code: string,
+  editor: vscode.TextEditor,
+  start: vscode.Position
+): string {
   const line = editor.document.lineAt(start.line).text;
   const indent = /^[\t ]*/.exec(line)?.[0] ?? '';
   if (!indent || start.character > indent.length) return code;

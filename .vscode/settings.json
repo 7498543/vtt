@@ -1,0 +1,22 @@
+{
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "files.trimTrailingWhitespace": true,
+  "files.exclude": {
+    "out": true,
+    "dist": true
+  },
+  "search.exclude": {
+    "out": true,
+    "dist": true,
+    "package-lock.json": true
+  },
+  "prettier.requireConfig": true,
+  "[markdown]": {
+    "editor.wordWrap": "on"
+  }
+}

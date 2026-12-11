@@ -63,9 +63,7 @@ function inferObject(entries: SourceEntry[]): TypeNode {
 
   for (const entry of entries) {
     const leadingHint = findEnumDirective(entry.leading);
-    const trailingHint = entry.trailing
-      ? findEnumDirective([entry.trailing])
-      : undefined;
+    const trailingHint = entry.trailing ? findEnumDirective([entry.trailing]) : undefined;
 
     let type = inferValue(entry.value);
     let leading = entry.leading;

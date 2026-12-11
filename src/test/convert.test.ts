@@ -243,13 +243,9 @@ describe('comments', () => {
   test('a comment before the comma is kept for the next member', () => {
     assert.equal(
       ts('{\n  "a": 1\n  // 下一个字段\n  , "b": 2\n}'),
-      [
-        'export interface Root {',
-        '  a: number;',
-        '  /** 下一个字段 */',
-        '  b: number;',
-        '}'
-      ].join('\n')
+      ['export interface Root {', '  a: number;', '  /** 下一个字段 */', '  b: number;', '}'].join(
+        '\n'
+      )
     );
   });
 
@@ -325,7 +321,13 @@ describe('JSONC and JavaScript literals', () => {
   test('undefined and unknown identifiers', () => {
     assert.equal(
       ts('{a: undefined, b: someEnumValue, c: [undefined]}'),
-      ['export interface Root {', '  a: undefined;', '  b: unknown;', '  c: undefined[];', '}'].join('\n')
+      [
+        'export interface Root {',
+        '  a: undefined;',
+        '  b: unknown;',
+        '  c: undefined[];',
+        '}'
+      ].join('\n')
     );
   });
 
@@ -373,9 +375,15 @@ describe('options', () => {
   });
 
   test('root name is sanitized for TypeScript', () => {
-    assert.equal(ts('{"id":1}', { rootName: 'api response' }).split('\n')[0], 'export interface ApiResponse {');
+    assert.equal(
+      ts('{"id":1}', { rootName: 'api response' }).split('\n')[0],
+      'export interface ApiResponse {'
+    );
     assert.equal(ts('{"id":1}', { rootName: '2fa' }).split('\n')[0], 'export interface T2fa {');
-    assert.equal(ts('{"id":1}', { rootName: 'Array' }).split('\n')[0], 'export interface ArrayType {');
+    assert.equal(
+      ts('{"id":1}', { rootName: 'Array' }).split('\n')[0],
+      'export interface ArrayType {'
+    );
     assert.equal(ts('{"id":1}', { rootName: '配置' }).split('\n')[0], 'export interface 配置 {');
   });
 
@@ -522,11 +530,7 @@ describe('array style preference', () => {
   test('bracket style parenthesizes union element types', () => {
     assert.equal(
       ts('{"values":[1,"a",true]}'),
-      [
-        'export interface Root {',
-        '  values: (number | string | boolean)[];',
-        '}'
-      ].join('\n')
+      ['export interface Root {', '  values: (number | string | boolean)[];', '}'].join('\n')
     );
   });
 });
@@ -603,7 +607,9 @@ describe('enum inference from comments', () => {
 
   test('named enum directive reuses its name and member values', () => {
     assert.equal(
-      ts('{\n  // enum UserState { Active = "active", Disabled = "disabled" }\n  "state": "active"\n}'),
+      ts(
+        '{\n  // enum UserState { Active = "active", Disabled = "disabled" }\n  "state": "active"\n}'
+      ),
       [
         'export interface Root {',
         '  state: UserState;',
@@ -684,12 +690,7 @@ describe('enum inference from comments', () => {
   test('comments without a value list are left untouched', () => {
     assert.equal(
       ts('{\n  // 枚举类型字段\n  "status": "active"\n}'),
-      [
-        'export interface Root {',
-        '  /** 枚举类型字段 */',
-        '  status: string;',
-        '}'
-      ].join('\n')
+      ['export interface Root {', '  /** 枚举类型字段 */', '  status: string;', '}'].join('\n')
     );
   });
 
@@ -730,7 +731,7 @@ describe('enum inference from comments', () => {
       ].join('\n')
     );
   });
-test('boolean enum values fall back to a literal union', () => {
+  test('boolean enum values fall back to a literal union', () => {
     assert.equal(
       ts('{\n  // 枚举: true | false\n  "enabled": true\n}'),
       [
@@ -785,8 +786,9 @@ describe('source names', () => {
 
   test('an array source name becomes the array type name', () => {
     assert.equal(
-      convertToTypeScript('const users = [{ id: 1 }]', opts({ preferSourceName: true }))
-        .code.split('\n')[0],
+      convertToTypeScript('const users = [{ id: 1 }]', opts({ preferSourceName: true })).code.split(
+        '\n'
+      )[0],
       'export type Users = UsersItem[];'
     );
   });

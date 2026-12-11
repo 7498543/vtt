@@ -119,17 +119,9 @@ class Emitter {
 
     let body: string[];
     if (this.options.declarationKind === 'interface') {
-      body = [
-        `${this.exportKeyword()}interface ${declaration.name} {`,
-        ...fields,
-        '}'
-      ];
+      body = [`${this.exportKeyword()}interface ${declaration.name} {`, ...fields, '}'];
     } else {
-      body = [
-        `${this.exportKeyword()}type ${declaration.name} = {`,
-        ...fields,
-        `}${semi}`
-      ];
+      body = [`${this.exportKeyword()}type ${declaration.name} = {`, ...fields, `}${semi}`];
     }
 
     return [...commentBlock, ...body].join('\n');
@@ -140,7 +132,7 @@ class Emitter {
     const semi = this.options.semicolons ? ';' : '';
 
     // TypeScript enums only accept number/string members; a boolean-valued
-// directive therefore falls back to a literal union even in `enum` mode.
+    // directive therefore falls back to a literal union even in `enum` mode.
     const useUnion =
       this.options.enumStyle === 'union' ||
       type.members.some((member) => typeof member.value === 'boolean');
@@ -168,9 +160,7 @@ class Emitter {
   }
 
   private renderEnumMemberName(name: string): string {
-    return isValidIdentifier(name) && !isReservedTypeName(name)
-      ? name
-      : quoteKey(name, this.quote);
+    return isValidIdentifier(name) && !isReservedTypeName(name) ? name : quoteKey(name, this.quote);
   }
 
   private renderEnumValue(value: EnumValue): string {
@@ -190,9 +180,8 @@ class Emitter {
 
       const trailing = this.options.keepComments ? field.trailing : undefined;
       const multiLineTrailing = trailing && trailing.includes('\n') ? trailing : undefined;
-      const inlineTrailing = trailing && !trailing.includes('\n')
-        ? trailing.replace(/\s+/g, ' ').trim()
-        : undefined;
+      const inlineTrailing =
+        trailing && !trailing.includes('\n') ? trailing.replace(/\s+/g, ' ').trim() : undefined;
 
       const leading = this.options.keepComments ? field.leading : [];
       const docParts = [...leading];
@@ -236,9 +225,7 @@ class Emitter {
         return type.element.kind === 'union' ? `(${inner})[]` : `${inner}[]`;
       }
       case 'union':
-        return type.members
-          .map((member) => this.typeExpr(member, suggestion, indent))
-          .join(' | ');
+        return type.members.map((member) => this.typeExpr(member, suggestion, indent)).join(' | ');
     }
   }
 
@@ -300,9 +287,7 @@ class Emitter {
   }
 
   private formatComment(text: string, indent: string): string[] {
-    const cleaned = text
-      .split(/\r\n|\r|\n/)
-      .map((line) => line.replace(/\s+$/, ''));
+    const cleaned = text.split(/\r\n|\r|\n/).map((line) => line.replace(/\s+$/, ''));
 
     while (cleaned.length > 0 && cleaned[0].trim() === '') cleaned.shift();
     while (cleaned.length > 0 && cleaned[cleaned.length - 1].trim() === '') cleaned.pop();

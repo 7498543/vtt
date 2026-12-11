@@ -2,9 +2,9 @@
   "name": "vtt",
   "displayName": "VTT",
   "description": "VTT：把选中文本或剪贴板中的 JSON / JSONC / JS 对象字面量转换成 TypeScript 类型，可配置数组写法、嵌套类型、注释、枚举推演、替换/新增类型与保存位置。",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "publisher": "qy",
-  "license": "MIT",
+  "license": "BSD-3-Clause",
   "repository": {
     "type": "git",
     "url": "https://github.com/7498543/vtt.git"
@@ -30,54 +30,55 @@
   ],
   "icon": "media/icon.png",
   "main": "./out/extension.js",
+  "type": "commonjs",
   "activationEvents": [],
   "contributes": {
     "commands": [
       {
-        "command": "toTs.convert",
+        "command": "vtt.convert",
         "title": "转换为 TypeScript 类型",
         "category": "VTT"
       },
       {
-        "command": "toTs.convertWithName",
+        "command": "vtt.convertWithName",
         "title": "转换为 TypeScript 类型（自定义名称）",
         "category": "VTT"
       },
       {
-        "command": "toTs.convertClipboard",
+        "command": "vtt.convertClipboard",
         "title": "从剪贴板转换为 TypeScript 类型",
         "category": "VTT"
       },
       {
-        "command": "toTs.convertFile",
+        "command": "vtt.convertFile",
         "title": "转换当前文件为 TypeScript 类型",
         "category": "VTT"
       },
       {
-        "command": "toTs.toggleKeepComments",
+        "command": "vtt.toggleKeepComments",
         "title": "切换是否保留注释",
         "category": "VTT"
       },
       {
-        "command": "toTs.openSettings",
+        "command": "vtt.openSettings",
         "title": "打开 VTT 设置",
         "category": "VTT"
       },
       {
-        "command": "toTs.openKeybindings",
+        "command": "vtt.openKeybindings",
         "title": "配置 VTT 快捷键",
         "category": "VTT"
       }
     ],
     "keybindings": [
       {
-        "command": "toTs.convert",
+        "command": "vtt.convert",
         "key": "ctrl+alt+t",
         "mac": "cmd+alt+t",
         "when": "editorFocus"
       },
       {
-        "command": "toTs.convertWithName",
+        "command": "vtt.convertWithName",
         "key": "ctrl+alt+shift+t",
         "mac": "cmd+alt+shift+t",
         "when": "editorFocus"
@@ -86,24 +87,24 @@
     "menus": {
       "editor/context": [
         {
-          "command": "toTs.convert",
+          "command": "vtt.convert",
           "when": "editorHasSelection",
           "group": "1_modification@10"
         },
         {
-          "command": "toTs.convertWithName",
+          "command": "vtt.convertWithName",
           "when": "editorHasSelection",
           "group": "1_modification@11"
         },
         {
-          "command": "toTs.convertFile",
+          "command": "vtt.convertFile",
           "when": "resourceLangId == json || resourceLangId == jsonc",
           "group": "1_modification@12"
         }
       ],
       "explorer/context": [
         {
-          "command": "toTs.convertFile",
+          "command": "vtt.convertFile",
           "when": "resourceExtname == .json || resourceExtname == .jsonc",
           "group": "navigation@90"
         }
@@ -112,17 +113,17 @@
     "configuration": {
       "title": "VTT",
       "properties": {
-        "toTs.rootTypeName": {
+        "vtt.rootTypeName": {
           "type": "string",
           "default": "Root",
           "description": "没有从选中内容中识别到名称时，使用的根类型名称。若名称不合法会自动转换成合法的 PascalCase。"
         },
-        "toTs.useSourceName": {
+        "vtt.useSourceName": {
           "type": "boolean",
           "default": true,
           "description": "选中内容包含命名（如 const user = {...} 或仅选中其值）时，优先用该名称作为根类型名；关闭后始终使用根类型名称。"
         },
-        "toTs.declarationKind": {
+        "vtt.declarationKind": {
           "type": "string",
           "enum": [
             "interface",
@@ -135,34 +136,34 @@
           "default": "interface",
           "description": "对象类型的声明方式。"
         },
-        "toTs.exported": {
+        "vtt.exported": {
           "type": "boolean",
           "default": true,
           "description": "是否在生成的类型前添加 export 关键字。"
         },
-        "toTs.keepComments": {
+        "vtt.keepComments": {
           "type": "boolean",
           "default": true,
           "description": "保留 JSONC / JS 对象字面量中的注释，并输出为 JSDoc 或行尾注释。关闭后不输出注释，但注释中的枚举声明仍会参与推演。"
         },
-        "toTs.indentSize": {
+        "vtt.indentSize": {
           "type": "number",
           "default": 2,
           "minimum": 0,
           "maximum": 8,
           "description": "缩进宽度（使用空格时生效）。"
         },
-        "toTs.useTabs": {
+        "vtt.useTabs": {
           "type": "boolean",
           "default": false,
           "description": "使用制表符缩进。"
         },
-        "toTs.semicolons": {
+        "vtt.semicolons": {
           "type": "boolean",
           "default": true,
           "description": "生成的成员与类型别名是否以分号结尾。"
         },
-        "toTs.quoteStyle": {
+        "vtt.quoteStyle": {
           "type": "string",
           "enum": [
             "double",
@@ -175,27 +176,27 @@
           "default": "double",
           "description": "需要加引号的属性名使用的引号风格。"
         },
-        "toTs.readonly": {
+        "vtt.readonly": {
           "type": "boolean",
           "default": false,
           "description": "为所有字段添加 readonly 修饰符。"
         },
-        "toTs.optionalWhenMissing": {
+        "vtt.optionalWhenMissing": {
           "type": "boolean",
           "default": true,
           "description": "数组中的对象字段缺失时，把该字段标记为可选（?）。"
         },
-        "toTs.singularizeNames": {
+        "vtt.singularizeNames": {
           "type": "boolean",
           "default": true,
           "description": "数组元素类型名称使用单数形式（例如 users 生成 User）。"
         },
-        "toTs.dedupeTypes": {
+        "vtt.dedupeTypes": {
           "type": "boolean",
           "default": true,
           "description": "结构完全相同的类型复用同一个名称，避免重复声明。"
         },
-        "toTs.arrayStyle": {
+        "vtt.arrayStyle": {
           "type": "string",
           "enum": [
             "bracket",
@@ -208,12 +209,12 @@
           "default": "bracket",
           "description": "数组类型的书写风格。"
         },
-        "toTs.extractNestedTypes": {
+        "vtt.extractNestedTypes": {
           "type": "boolean",
           "default": true,
           "description": "把嵌套对象和数组元素拆成独立的类型声明；关闭后在字段中内联对象结构。"
         },
-        "toTs.enumStyle": {
+        "vtt.enumStyle": {
           "type": "string",
           "enum": [
             "enum",
@@ -226,7 +227,7 @@
           "default": "enum",
           "description": "注释中的枚举声明推演成 enum 还是字面量联合类型。"
         },
-        "toTs.conversionMode": {
+        "vtt.conversionMode": {
           "type": "string",
           "enum": [
             "replace",
@@ -239,7 +240,7 @@
           "default": "replace",
           "description": "选中数据转换时，是直接替换原数据，还是保留原数据并额外新增 TypeScript 类型。"
         },
-        "toTs.saveLocation": {
+        "vtt.saveLocation": {
           "type": "string",
           "enum": [
             "current",
@@ -254,7 +255,7 @@
           "default": "current",
           "description": "选中内容转换结果的保存位置。"
         },
-        "toTs.clipboardFallback": {
+        "vtt.clipboardFallback": {
           "type": "boolean",
           "default": true,
           "description": "没有选中内容时，自动读取剪贴板并插入当前编辑器光标处；没有打开的编辑器时新建文档。"
@@ -263,9 +264,13 @@
     }
   },
   "scripts": {
-    "compile": "tsc -p .",
+    "clean": "node -e \"require('node:fs').rmSync('out',{recursive:true,force:true})\"",
+    "compile": "npm run clean && tsc -p .",
     "watch": "tsc -w -p .",
     "typecheck": "tsc -p . --noEmit",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "npm run typecheck && npm run format:check",
     "test": "npm run compile && node --test \"out/test/*.test.js\"",
     "vsix": "node -e \"require('fs').mkdirSync('dist',{recursive:true})\" && vsce package --no-dependencies --out dist",
     "vscode:prepublish": "npm run compile"
@@ -274,6 +279,7 @@
     "@types/node": "^22.10.0",
     "@types/vscode": "^1.85.0",
     "@vscode/vsce": "^4.1.1",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2"
   },
   "capabilities": {

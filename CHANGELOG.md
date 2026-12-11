@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.0.0
+
+统一使用 `vtt` 前缀，并补齐项目格式化配置。
+
+- 许可证由 MIT 改为 BSD-3-Clause。
+- 命令 ID 与设置键由 `toTs.*` 改为 `vtt.*`（破坏性变更，不保留兼容与别名）；升级后需同步更新自定义快捷键与 `settings.json` 中的旧设置。
+- 引入 Prettier（`.prettierrc.json` / `.prettierignore`），新增 `npm run format`、`npm run format:check` 与 `npm run lint`，CI 增加格式校验。
+- 新增 `.vscode/settings.json` 与 `.vscode/extensions.json`：保存时自动格式化、统一 LF 行尾与 2 空格缩进、推荐 Prettier 与 EditorConfig 扩展。
+- 统一仓库文件格式与行尾，`package.json` 元数据按用途重新排序。
+
 ## 1.1.0
 
 新增源命名、转换方式与保存位置偏好。

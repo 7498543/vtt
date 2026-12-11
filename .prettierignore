@@ -1,0 +1,19 @@
+# Build output
+out/
+dist/
+coverage/
+
+# Local scratch directories
+.tmp/
+.tmp-smoke/
+.vscode-test/
+
+# Dependencies and lockfiles owned by npm
+node_modules/
+package-lock.json
+
+# Sample output: keep the converter's original quoting so examples stay realistic
+examples/
+
+# VSIX archives
+*.vsix

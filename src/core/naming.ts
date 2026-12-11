@@ -2,18 +2,94 @@
 
 const RESERVED = new Set([
   // TypeScript / JavaScript keywords
-  'break', 'case', 'catch', 'class', 'const', 'continue', 'debugger', 'default',
-  'delete', 'do', 'else', 'enum', 'export', 'extends', 'false', 'finally', 'for',
-  'function', 'if', 'import', 'in', 'instanceof', 'new', 'null', 'return',
-  'super', 'switch', 'this', 'throw', 'true', 'try', 'typeof', 'var', 'void',
-  'while', 'with', 'as', 'implements', 'interface', 'let', 'package', 'private',
-  'protected', 'public', 'static', 'yield', 'any', 'boolean', 'constructor',
-  'declare', 'get', 'module', 'require', 'number', 'set', 'string', 'symbol',
-  'type', 'from', 'of', 'unknown', 'never', 'object', 'readonly', 'keyof',
-  'unique', 'infer', 'is', 'asserts', 'satisfies', 'async', 'await',
+  'break',
+  'case',
+  'catch',
+  'class',
+  'const',
+  'continue',
+  'debugger',
+  'default',
+  'delete',
+  'do',
+  'else',
+  'enum',
+  'export',
+  'extends',
+  'false',
+  'finally',
+  'for',
+  'function',
+  'if',
+  'import',
+  'in',
+  'instanceof',
+  'new',
+  'null',
+  'return',
+  'super',
+  'switch',
+  'this',
+  'throw',
+  'true',
+  'try',
+  'typeof',
+  'var',
+  'void',
+  'while',
+  'with',
+  'as',
+  'implements',
+  'interface',
+  'let',
+  'package',
+  'private',
+  'protected',
+  'public',
+  'static',
+  'yield',
+  'any',
+  'boolean',
+  'constructor',
+  'declare',
+  'get',
+  'module',
+  'require',
+  'number',
+  'set',
+  'string',
+  'symbol',
+  'type',
+  'from',
+  'of',
+  'unknown',
+  'never',
+  'object',
+  'readonly',
+  'keyof',
+  'unique',
+  'infer',
+  'is',
+  'asserts',
+  'satisfies',
+  'async',
+  'await',
   // Widely used global type names that make poor local type names
-  'Array', 'Boolean', 'Date', 'Error', 'Function', 'Map', 'Number', 'Object',
-  'Promise', 'Record', 'Set', 'String', 'Symbol', 'WeakMap', 'WeakSet'
+  'Array',
+  'Boolean',
+  'Date',
+  'Error',
+  'Function',
+  'Map',
+  'Number',
+  'Object',
+  'Promise',
+  'Record',
+  'Set',
+  'String',
+  'Symbol',
+  'WeakMap',
+  'WeakSet'
 ]);
 
 const IRREGULAR_PLURALS: Record<string, string> = {
@@ -78,12 +154,21 @@ export function singularize(word: string): string {
   }
   if (
     lower.length > 3 &&
-    (lower.endsWith('ses') || lower.endsWith('xes') || lower.endsWith('zes') ||
-      lower.endsWith('ches') || lower.endsWith('shes'))
+    (lower.endsWith('ses') ||
+      lower.endsWith('xes') ||
+      lower.endsWith('zes') ||
+      lower.endsWith('ches') ||
+      lower.endsWith('shes'))
   ) {
     return word.slice(0, -2);
   }
-  if (lower.length > 2 && lower.endsWith('s') && !lower.endsWith('ss') && !lower.endsWith('us') && !lower.endsWith('is')) {
+  if (
+    lower.length > 2 &&
+    lower.endsWith('s') &&
+    !lower.endsWith('ss') &&
+    !lower.endsWith('us') &&
+    !lower.endsWith('is')
+  ) {
     return word.slice(0, -1);
   }
   return word;

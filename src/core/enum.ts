@@ -22,8 +22,7 @@ export interface EnumDirective {
 }
 
 const KEYWORD = /(?:enum(?![A-Za-z0-9_$])|枚举)/i;
-const NAMED_ENUM =
-  /(?:enum(?![A-Za-z0-9_$])|枚举)\s+([A-Za-z_$][\w$]*)\s*\{([\s\S]*?)\}/i;
+const NAMED_ENUM = /(?:enum(?![A-Za-z0-9_$])|枚举)\s+([A-Za-z_$][\w$]*)\s*\{([\s\S]*?)\}/i;
 const LIST_SEPARATOR = /[|,，、;；\n]+/;
 const HAS_LIST_SYNTAX = /[|,，、;；\n=:：]/;
 
@@ -115,7 +114,10 @@ function stripRange(segments: CommentSegment[], start: number, end: number): str
 
     const overlapStart = Math.max(start, segment.start);
     const overlapEnd = Math.min(end, segmentEnd);
-    const prefix = segment.text.slice(0, overlapStart - segment.start).replace(/\s+$/, '').trim();
+    const prefix = segment.text
+      .slice(0, overlapStart - segment.start)
+      .replace(/\s+$/, '')
+      .trim();
     if (prefix) result.push(prefix);
     if (overlapEnd === segmentEnd) continue;
 
@@ -274,7 +276,9 @@ function parseLiteral(text: string): EnumValue | undefined {
   const quoted = decodeQuoted(trimmed);
   if (quoted !== undefined) return quoted;
 
-  if (/^-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/.test(trimmed)) {
+  if (
+    /^-?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)$/.test(trimmed)
+  ) {
     const number = Number(trimmed);
     if (Number.isFinite(number)) return number;
   }
@@ -302,13 +306,27 @@ function decodeQuoted(text: string): string | undefined {
     const next = text[++index];
     if (next === undefined) break;
     switch (next) {
-      case 'n': result += '\n'; break;
-      case 'r': result += '\r'; break;
-      case 't': result += '\t'; break;
-      case 'b': result += '\b'; break;
-      case 'f': result += '\f'; break;
-      case 'v': result += '\v'; break;
-      case '0': result += '\0'; break;
+      case 'n':
+        result += '\n';
+        break;
+      case 'r':
+        result += '\r';
+        break;
+      case 't':
+        result += '\t';
+        break;
+      case 'b':
+        result += '\b';
+        break;
+      case 'f':
+        result += '\f';
+        break;
+      case 'v':
+        result += '\v';
+        break;
+      case '0':
+        result += '\0';
+        break;
       case 'x': {
         const hex = text.slice(index + 1, index + 3);
         if (/^[0-9a-fA-F]{2}$/.test(hex)) {

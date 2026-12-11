@@ -122,7 +122,13 @@ class Lexer {
           this.advance();
         }
         const raw = this.source.slice(start, this.index);
-        this.push('comment', normalizeComment(`//${raw}`, false), startLine, startColumn, startOffset);
+        this.push(
+          'comment',
+          normalizeComment(`//${raw}`, false),
+          startLine,
+          startColumn,
+          startOffset
+        );
         continue;
       }
 
@@ -137,7 +143,14 @@ class Lexer {
             this.advance();
             this.advance();
             terminated = true;
-            this.push('comment', normalizeComment(raw, true), startLine, startColumn, startOffset, true);
+            this.push(
+              'comment',
+              normalizeComment(raw, true),
+              startLine,
+              startColumn,
+              startOffset,
+              true
+            );
             break;
           }
           this.advance();
@@ -148,7 +161,16 @@ class Lexer {
         continue;
       }
 
-      if (ch === '{' || ch === '}' || ch === '[' || ch === ']' || ch === ':' || ch === ',' || ch === '=' || ch === ';') {
+      if (
+        ch === '{' ||
+        ch === '}' ||
+        ch === '[' ||
+        ch === ']' ||
+        ch === ':' ||
+        ch === ',' ||
+        ch === '=' ||
+        ch === ';'
+      ) {
         this.advance();
         this.push('punct', ch, startLine, startColumn, startOffset);
         continue;
@@ -169,7 +191,13 @@ class Lexer {
         const start = this.index;
         this.advance();
         while (isIdentifierPart(this.peek())) this.advance();
-        this.push('word', this.source.slice(start, this.index), startLine, startColumn, startOffset);
+        this.push(
+          'word',
+          this.source.slice(start, this.index),
+          startLine,
+          startColumn,
+          startOffset
+        );
         continue;
       }
 
@@ -283,7 +311,10 @@ class Lexer {
 
   private tryReadNumber(line: number, column: number, offset: number): boolean {
     const rest = this.source.slice(this.index);
-    const match = /^[+-]?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/.exec(rest);
+    const match =
+      /^[+-]?(?:0[xX][0-9a-fA-F]+|0[bB][01]+|0[oO][0-7]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/.exec(
+        rest
+      );
     if (!match) return false;
 
     const raw = match[0];
@@ -335,7 +366,12 @@ class Parser {
     const sourceName = this.skipAssignmentWrapper();
 
     if (this.peek().type === 'eof') {
-      throw new ParseError('没有找到可转换的内容', this.peek().line, this.peek().column, this.peek().offset);
+      throw new ParseError(
+        '没有找到可转换的内容',
+        this.peek().line,
+        this.peek().column,
+        this.peek().offset
+      );
     }
 
     const root = this.parseValue();
@@ -386,7 +422,10 @@ class Parser {
       keyword = second;
     }
 
-    if (keyword.type === 'word' && (keyword.value === 'const' || keyword.value === 'let' || keyword.value === 'var')) {
+    if (
+      keyword.type === 'word' &&
+      (keyword.value === 'const' || keyword.value === 'let' || keyword.value === 'var')
+    ) {
       this.next();
       this.skipComments();
       const name = this.peek();
@@ -497,7 +536,12 @@ class Parser {
         break;
     }
 
-    throw new ParseError(`这里应该是一个值，却遇到了 “${token.value}”`, token.line, token.column, token.offset);
+    throw new ParseError(
+      `这里应该是一个值，却遇到了 “${token.value}”`,
+      token.line,
+      token.column,
+      token.offset
+    );
   }
 
   private parseObject(): SourceValue {
