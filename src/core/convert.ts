@@ -2,10 +2,17 @@ import { emitTypeScript, type EmitOptions, type EmitResult } from './emit';
 import { inferDocument } from './infer';
 import { parseSource } from './parser';
 
-export type ConvertOptions = EmitOptions;
+export interface ConvertOptions extends EmitOptions {
+  /** Prefer a name found around the input (e.g. `const user = {...}`) over rootName. */
+  preferSourceName?: boolean;
+  /** Name inferred from the editor context, e.g. when only the value is selected. */
+  sourceNameOverride?: string;
+}
 
 export interface ConvertResult extends EmitResult {
   inputLength: number;
+  /** Name found in the source wrapper/context, if any. */
+  sourceName?: string;
 }
 
 /**
@@ -15,8 +22,10 @@ export interface ConvertResult extends EmitResult {
 export function convertToTypeScript(source: string, options: ConvertOptions): ConvertResult {
   const document = parseSource(source);
   const type = inferDocument(document);
-  const result = emitTypeScript(type, document.leading, options);
-  return { ...result, inputLength: source.length };
+  const sourceName = options.sourceNameOverride ?? document.sourceName;
+  const rootName = options.preferSourceName && sourceName ? sourceName : options.rootName;
+  const result = emitTypeScript(type, document.leading, { ...options, rootName });
+  return { ...result, inputLength: source.length, sourceName };
 }
 
 export * from './emit';

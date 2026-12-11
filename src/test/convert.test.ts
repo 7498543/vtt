@@ -744,6 +744,54 @@ test('boolean enum values fall back to a literal union', () => {
   });
 });
 
+describe('source names', () => {
+  test('named wrappers become the root type name', () => {
+    assert.equal(
+      ts('const user = { id: 1 }', { preferSourceName: true }),
+      ['export interface User {', '  id: number;', '}'].join('\n')
+    );
+  });
+
+  test('typed, exported and bare assignments are recognized', () => {
+    assert.equal(
+      ts('export const apiResponse: ApiResponse = { ok: true }', { preferSourceName: true }),
+      ['export interface ApiResponse {', '  ok: boolean;', '}'].join('\n')
+    );
+    assert.equal(parseSource('users = [{ id: 1 }]').sourceName, 'users');
+    assert.equal(parseSource('const 用户 = { id: 1 }').sourceName, '用户');
+  });
+
+  test('the configured root name is used when no source name exists', () => {
+    assert.equal(
+      ts('{ id: 1 }', { preferSourceName: true }),
+      ['export interface Root {', '  id: number;', '}'].join('\n')
+    );
+    assert.equal(
+      ts('export default { id: 1 }', { preferSourceName: true }),
+      ['export interface Root {', '  id: number;', '}'].join('\n')
+    );
+  });
+
+  test('source names can be disabled or supplied from editor context', () => {
+    assert.equal(
+      ts('const user = { id: 1 }', { preferSourceName: false }),
+      ['export interface Root {', '  id: number;', '}'].join('\n')
+    );
+    assert.equal(
+      ts('{ id: 1 }', { preferSourceName: true, sourceNameOverride: 'account' }),
+      ['export interface Account {', '  id: number;', '}'].join('\n')
+    );
+  });
+
+  test('an array source name becomes the array type name', () => {
+    assert.equal(
+      convertToTypeScript('const users = [{ id: 1 }]', opts({ preferSourceName: true }))
+        .code.split('\n')[0],
+      'export type Users = UsersItem[];'
+    );
+  });
+});
+
 describe('parser errors', () => {
   test('empty input', () => {
     assert.throws(() => convert('  '), /内容为空/);

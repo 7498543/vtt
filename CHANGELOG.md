@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0
+
+新增源命名、转换方式与保存位置偏好。
+
+- 新增 `toTs.useSourceName`：选中内容有 `const user = ...`、`export const api = ...` 或裸赋值等命名时，优先把命名作为根类型名；只选中值时可从同一行/上一行推断变量名；无命名时回退到 `toTs.rootTypeName`。
+- 新增 `toTs.conversionMode`：`replace` 用类型替换原数据；`addType` 保留原数据并在其后新增 TypeScript 类型。
+- 新增 `toTs.saveLocation`：`current`（默认，写当前编辑器）、`chooseFile`（保存到选择的 `.ts` 文件）、`ask`（每次询问）。
+- `replace` 模式在只选中 `const user = { ... }` 右侧值时，会替换整个赋值语句，避免生成悬空的 `const user =`。
+- 剪贴板转换改为直接插入当前编辑器光标处；没有打开的编辑器时才新建文档。
+- 支持 `const config: Config = { ... }` 等简单类型标注声明。
+- 移除旧的 `toTs.outputMode`，由 `saveLocation` 与 `conversionMode` 替代；升级后请检查相关设置。
+- 新增 5 项源命名测试，当前共 62 项测试。
+
 ## 1.0.0
 
 VTT 首个正式发布版本。

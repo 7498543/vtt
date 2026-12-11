@@ -29,6 +29,8 @@ export interface ParsedDocument {
   root: SourceValue;
   /** Comments before the root value. */
   leading: string[];
+  /** Variable/assignment name around the value, when one was present. */
+  sourceName?: string;
 }
 
 export class ParseError extends Error {
@@ -330,7 +332,7 @@ class Parser {
       if (text) leading.push(text);
     }
 
-    this.skipAssignmentWrapper();
+    const sourceName = this.skipAssignmentWrapper();
 
     if (this.peek().type === 'eof') {
       throw new ParseError('没有找到可转换的内容', this.peek().line, this.peek().column, this.peek().offset);
@@ -355,17 +357,19 @@ class Parser {
       );
     }
 
-    return { root, leading };
+    return { root, leading, sourceName };
   }
 
   /**
-   * Tolerate common copy/paste wrappers:
+   * Tolerate common copy/paste wrappers and capture their name:
    *   const config = { ... };
-   *   export const config = { ... };
+   *   export const config: Config = { ... };
    *   export default { ... };
-   * The variable name is intentionally ignored; the configured root name wins.
+   *   config = { ... };
+   * `export default` has no name. A bare name is only treated as a wrapper
+   * when it is immediately followed by `=`, so plain values are unaffected.
    */
-  private skipAssignmentWrapper(): void {
+  private skipAssignmentWrapper(): string | undefined {
     this.skipComments();
     const start = this.pos;
     let keyword = this.peek();
@@ -377,7 +381,7 @@ class Parser {
       if (second.type === 'word' && second.value === 'default') {
         this.next();
         this.skipComments();
-        return;
+        return undefined;
       }
       keyword = second;
     }
@@ -388,19 +392,56 @@ class Parser {
       const name = this.peek();
       if (name.type !== 'word') {
         this.pos = start;
-        return;
+        return undefined;
       }
       this.next();
       this.skipComments();
+
+      if (this.peek().type === 'punct' && this.peek().value === ':') {
+        this.skipTypeAnnotation();
+      }
+
       const equals = this.peek();
       if (equals.type === 'punct' && equals.value === '=') {
         this.next();
         this.skipComments();
-        return;
+        return name.value;
+      }
+    } else if (keyword.type === 'word') {
+      const name = keyword;
+      this.next();
+      this.skipComments();
+      if (this.peek().type === 'punct' && this.peek().value === '=') {
+        this.next();
+        this.skipComments();
+        return name.value;
       }
     }
 
     this.pos = start;
+    return undefined;
+  }
+
+  /** Skip a simple `: Type` annotation up to the assignment's `=`. */
+  private skipTypeAnnotation(): void {
+    // Current token is ':'.
+    this.next();
+    const close: Record<string, string> = { '(': ')', '[': ']', '{': '}', '<': '>' };
+    const stack: string[] = [];
+
+    while (this.peek().type !== 'eof') {
+      const token = this.peek();
+      if (token.type === 'punct') {
+        if (token.value === '=' && stack.length === 0) return;
+        const expected = close[token.value];
+        if (expected) {
+          stack.push(expected);
+        } else if (stack.length > 0 && token.value === stack[stack.length - 1]) {
+          stack.pop();
+        }
+      }
+      this.next();
+    }
   }
 
   /** Accept `... } as const;` after the value. */

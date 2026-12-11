@@ -1,17 +1,10 @@
 import * as vscode from 'vscode';
 import type { ConvertOptions } from './core/convert';
 
-export type OutputMode = 'auto' | 'replaceSelection' | 'insertAtCursor' | 'newDocument' | 'clipboard';
+export type ConversionMode = 'replace' | 'addType';
+export type SaveLocation = 'current' | 'chooseFile' | 'ask';
 
-const OUTPUT_MODES: readonly OutputMode[] = [
-  'auto',
-  'replaceSelection',
-  'insertAtCursor',
-  'newDocument',
-  'clipboard'
-];
-
-export function readOptions(rootName?: string): ConvertOptions {
+export function readOptions(rootName?: string, preferSourceName?: boolean): ConvertOptions {
   const config = vscode.workspace.getConfiguration('toTs');
 
   const declarationKind = config.get<string>('declarationKind', 'interface');
@@ -35,13 +28,19 @@ export function readOptions(rootName?: string): ConvertOptions {
     dedupeTypes: config.get<boolean>('dedupeTypes', true),
     arrayStyle: arrayStyle === 'generic' ? 'generic' : 'bracket',
     extractNestedTypes: config.get<boolean>('extractNestedTypes', true),
-    enumStyle: enumStyle === 'union' ? 'union' : 'enum'
+    enumStyle: enumStyle === 'union' ? 'union' : 'enum',
+    preferSourceName: preferSourceName ?? config.get<boolean>('useSourceName', true)
   };
 }
 
-export function readOutputMode(): OutputMode {
-  const value = vscode.workspace.getConfiguration('toTs').get<string>('outputMode', 'auto');
-  return (OUTPUT_MODES as readonly string[]).includes(value) ? (value as OutputMode) : 'auto';
+export function readConversionMode(): ConversionMode {
+  const value = vscode.workspace.getConfiguration('toTs').get<string>('conversionMode', 'replace');
+  return value === 'addType' ? 'addType' : 'replace';
+}
+
+export function readSaveLocation(): SaveLocation {
+  const value = vscode.workspace.getConfiguration('toTs').get<string>('saveLocation', 'current');
+  return value === 'chooseFile' || value === 'ask' ? value : 'current';
 }
 
 export function readClipboardFallback(): boolean {

@@ -2,7 +2,7 @@
 
 把 **JSON / JSONC / JavaScript 对象字面量**一键转换成 TypeScript 类型。
 
-支持选中文本、剪贴板、整个 JSON 文件三种入口；可保留注释、自动合并数组元素、按字段生成嵌套类型，并提供了可配置的快捷键、数组写法、嵌套类型拆出方式、注释开关与多种输出方式。注释中的枚举声明也能直接推演成 `enum` 或字面量联合类型。
+支持选中文本、剪贴板、整个 JSON 文件三种入口；可保留注释、自动合并数组元素、按字段生成嵌套类型，并提供了可配置的快捷键、数组写法、嵌套类型拆出方式、注释开关、源命名、替换/新增类型与保存位置。注释中的枚举声明也能直接推演成 `enum` 或字面量联合类型。
 
 ```jsonc
 // 用户列表接口响应
@@ -44,8 +44,9 @@ export interface Profile {
 
 ## 功能
 
-- **选中即转换**：在编辑器里选中 JSON，按 `Ctrl+Alt+T`（macOS 为 `Cmd+Alt+T`），结果直接替换选区。
-- **剪贴板兜底**：没有选中内容时自动读取剪贴板；也可以使用独立的“从剪贴板转换”命令。
+- **选中即转换**：在编辑器里选中 JSON，按 `Ctrl+Alt+T`（macOS 为 `Cmd+Alt+T`），结果按偏好在原位置替换数据，或保留原数据并追加类型。
+- **剪贴板直达光标**：没有选中内容时自动读取剪贴板，并插入当前编辑器的光标处；也可以使用独立的“从剪贴板转换”命令。
+- **源命名优先**：`const user = { ... }` 会生成 `User`；只选中右侧的值时也会读取同一行（或上一行）的命名。没有命名时回退到 `toTs.rootTypeName`。
 - **整文件转换**：在资源管理器中右键 `.json` / `.jsonc` 文件，或使用命令面板，把整个文件转换为新的 TypeScript 文档。
 - **保留注释**：行注释、块注释、行尾注释会变成 JSDoc 或行尾注释；一条设置即可全部关闭。
 - **智能推断**：嵌套对象自动命名；数组元素按字段合并，缺失字段自动标记为可选；混合数组生成联合类型。
@@ -54,7 +55,9 @@ export interface Profile {
 - **数组写法可选**：按偏好输出 `string[]` 或 `Array<string>`，联合元素自动加括号。
 - **嵌套类型可选**：嵌套对象 / 数组元素可以拆成独立命名类型，也可以内联保留在字段结构中。
 - **注释开关**：`toTs.keepComments` 一键控制是否输出 JSDoc / 行尾注释；关闭后仍会读取注释中的枚举声明。
-- **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、输出模式等。
+- **转换方式可选**：用类型替换原数据，或保留原数据并在其后新增类型。
+- **保存位置可选**：写入当前编辑器、保存到选择的 `.ts` 文件，或每次转换时询问。
+- **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、源命名和保存位置等。
 - **快捷操作**：命令面板、编辑器右键菜单、资源管理器右键菜单、可自定义快捷键，以及一键切换“保留注释”。
 - **零运行时依赖**：解析、推断、生成均为本地纯 TypeScript 实现，不访问网络。
 
@@ -62,11 +65,11 @@ export interface Profile {
 
 ### 方式一：安装 VSIX
 
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.0.0.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.1.0.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension dist/vtt-1.0.0.vsix
+   code --install-extension dist/vtt-1.1.0.vsix
    ```
 
 ### 方式二：从源码调试
@@ -82,9 +85,9 @@ npm run compile
 
 | 场景 | 操作 |
 | --- | --- |
-| 选中内容 → 替换为类型 | 选中文本后按 `Ctrl+Alt+T` / `Cmd+Alt+T` |
+| 选中内容 → 替换/新增类型 | 选中文本后按 `Ctrl+Alt+T` / `Cmd+Alt+T`，方式由 `toTs.conversionMode` 决定 |
 | 选中内容 → 自定义根类型名 | `Ctrl+Alt+Shift+T` / `Cmd+Alt+Shift+T` |
-| 剪贴板 → 新文档 | 无选区时按 `Ctrl+Alt+T`，或执行“从剪贴板转换为 TypeScript 类型” |
+| 剪贴板 → 当前光标处插入 | 无选区时按 `Ctrl+Alt+T`，或执行“从剪贴板转换为 TypeScript 类型” |
 | 整个 JSON 文件 → 新文档 | 编辑器右键“转换当前文件”，或资源管理器右键 `.json` 文件 |
 | 切换保留注释 | 命令面板执行“切换是否保留注释” |
 | 打开设置 / 配置快捷键 | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键” |
@@ -96,13 +99,20 @@ npm run compile
 - `VTT: 从剪贴板转换为 TypeScript 类型`
 - `VTT: 转换当前文件为 TypeScript 类型`
 
-### 输出方式
+### 保存位置与转换方式
 
-`toTs.outputMode` 默认为 `auto`：
+`toTs.saveLocation` 默认为 `current`：
 
-- 在 `.ts` / `.tsx` / `.js` / `.jsx` 中选中一段内容 → **替换选区**，并自动对齐缩进；
-- 从 JSON 文件、剪贴板转换 → **新建无标题 TypeScript 文档**；
-- 选择 `replaceSelection` / `insertAtCursor` / `newDocument` / `clipboard` 可以固定行为。
+- `current`：写入当前编辑器。选中内容按 `toTs.conversionMode` 替换或追加；剪贴板内容插入光标处；没有可用编辑器时新建 TypeScript 文档。
+- `chooseFile`：每次转换弹出保存对话框，选择或新建一个 `.ts` 文件保存生成结果。
+- `ask`：每次转换弹出一个选择框，在“当前编辑器”和“选择文件”之间选择。
+
+`toTs.conversionMode` 默认为 `replace`：
+
+- `replace`：用生成的类型替换选中的原始数据；如果只选中了 `const user = { ... }` 右侧的值，会替换整个赋值语句，避免留下悬空的 `const user =`；
+- `addType`：保留选中的原始数据，并在其后新增生成的类型（适合“先留一份样例数据”）。
+
+从剪贴板转换时忽略 `addType`：结果直接插入鼠标/光标当前所在位置。
 
 ## 支持的输入
 
@@ -110,9 +120,10 @@ npm run compile
 - JSONC：`//` 与 `/* */` 注释、行尾逗号；
 - JavaScript 对象字面量：单引号 / 双引号 / 反引号字符串、无引号属性名、行尾逗号、数字键；
 - 常见包裹写法：`const config = { ... }`、`let` / `var`、`export const config = ...`、`export default { ... }`、`as const`、末尾分号；
+- 带简单类型标注的声明，如 `const config: Config = { ... }`；也可以只选中右侧的值，类型名会自动取自同一行或上一行的变量名；
 - 十六进制 / 二进制 / 八进制 / 科学计数法数字，`null`、`undefined`、`NaN`、`Infinity` 以及普通标识符（推断为 `unknown`）。
 
-不支持 `const config: Config = { ... }` 这类带类型标注的声明——直接选中 `{ ... }` 部分即可。
+有命名时根类型名直接使用该名称（例如 `const user = ...` → `User`）；没有命名时使用 `toTs.rootTypeName`。关闭 `toTs.useSourceName` 可强制使用根类型名。
 
 ## 配置
 
@@ -122,7 +133,8 @@ npm run compile
 
 | 配置项 | 类型 | 默认值 | 说明 |
 | --- | --- | --- | --- |
-| `toTs.rootTypeName` | string | `Root` | 根类型名称，非法字符会自动修正为 PascalCase |
+| `toTs.rootTypeName` | string | `Root` | 没有从选中内容识别到名称时使用的根类型名称 |
+| `toTs.useSourceName` | boolean | `true` | 有 `const user = ...` 等命名时，优先用该名称作为根类型名 |
 | `toTs.declarationKind` | `interface` \| `type` | `interface` | 对象类型使用 `interface` 还是 `type` 别名 |
 | `toTs.exported` | boolean | `true` | 是否添加 `export` |
 | `toTs.keepComments` | boolean | `true` | 保留注释并转换为 JSDoc / 行尾注释 |
@@ -137,8 +149,9 @@ npm run compile
 | `toTs.arrayStyle` | `bracket` \| `generic` | `bracket` | 数组写成 `T[]` 还是 `Array<T>` |
 | `toTs.extractNestedTypes` | boolean | `true` | 嵌套对象/数组元素拆成独立类型；关闭则内联 |
 | `toTs.enumStyle` | `enum` \| `union` | `enum` | 注释枚举推演为 `enum` 还是字面量联合类型 |
-| `toTs.outputMode` | 枚举 | `auto` | 输出位置，见上文 |
-| `toTs.clipboardFallback` | boolean | `true` | 没有选区时自动读取剪贴板 |
+| `toTs.conversionMode` | `replace` \| `addType` | `replace` | 替换原数据，或保留原数据并新增类型 |
+| `toTs.saveLocation` | `current` \| `chooseFile` \| `ask` | `current` | 保存到当前编辑器、选择文件，或每次询问 |
+| `toTs.clipboardFallback` | boolean | `true` | 没有选区时读取剪贴板并插入光标处 |
 
 示例 `settings.json`：
 
@@ -152,7 +165,8 @@ npm run compile
   "toTs.arrayStyle": "generic",
   "toTs.extractNestedTypes": false,
   "toTs.enumStyle": "union",
-  "toTs.outputMode": "newDocument"
+  "toTs.conversionMode": "addType",
+  "toTs.saveLocation": "current"
 }
 ```
 
@@ -245,8 +259,8 @@ npm install          # 安装开发依赖
 npm run compile      # 编译到 out/
 npm run watch        # 监听编译
 npm run typecheck    # 仅做类型检查
-npm test             # node:test 单元测试（57 项）
-npm run vsix         # 打包 dist/vtt-1.0.0.vsix
+npm test             # node:test 单元测试（62 项）
+npm run vsix         # 打包 dist/vtt-1.1.0.vsix
 ```
 
 目录结构：
@@ -268,7 +282,8 @@ examples/             可直接试用的示例
 
 ## 已知限制
 
-- 不支持带 TypeScript 类型标注的 `const` 声明，请只选中右侧的对象字面量；
+- `addType` 会把类型追加到选中内容结束行的下一行；如果选中的是表达式中间片段，建议选中完整语句（如 `const user = {...};`）以避免插入位置不符合预期；
+- `chooseFile` 会把生成结果写入所选文件（保存对话框会覆盖同名文件），不会追加到已有文件内容；
 - 数组中元素的注释目前不会保留；
 - 枚举推演只识别字段注释中的 `枚举:` / `枚举：` 或 `enum Name { ... }` 声明；普通提到“枚举”的说明文字不会触发；
 - 注释枚举只根据注释里的声明生成类型，不会校验数据的实际取值是否在枚举范围内；
