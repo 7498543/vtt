@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { convertToTypeScript, formatParseError } from './core/convert';
+import { resolveTypeFileTarget } from './fileTarget';
 import {
   CONFIG_SECTION,
   isTypeScriptLike,
@@ -325,12 +326,35 @@ async function openNewDocument(code: string, summary: string): Promise<void> {
 }
 
 async function saveToFile(code: string, typeName: string, summary: string): Promise<void> {
-  const folder = vscode.workspace.workspaceFolders?.[0];
-  const defaultUri = folder ? vscode.Uri.joinPath(folder.uri, `${typeName}.ts`) : undefined;
+  const activeEditor = vscode.window.activeTextEditor;
+  const activeUri =
+    activeEditor && activeEditor.document.uri.scheme === 'file'
+      ? activeEditor.document.uri
+      : undefined;
+  const folder = activeUri
+    ? vscode.workspace.getWorkspaceFolder(activeUri)
+    : vscode.workspace.workspaceFolders?.[0];
+  const workspaceRoot = folder?.uri.fsPath;
+
+  let defaultUri: vscode.Uri | undefined;
+  if (activeUri || workspaceRoot) {
+    // Prefer a .d.ts directory near the active file, then tsconfig rootDir,
+    // instead of dropping generated files in the workspace root.
+    const target = await resolveTypeFileTarget({
+      activeFilePath: activeUri?.fsPath,
+      workspaceRoot,
+      typeName
+    });
+    defaultUri = vscode.Uri.file(target.filePath);
+  }
+
   const uri = await vscode.window.showSaveDialog({
-    title: 'VTT：保存生成的类型',
+    title: 'VTT：保存生成的类型（默认 .d.ts）',
     saveLabel: '保存',
-    filters: { TypeScript: ['ts'] },
+    filters: {
+      'TypeScript 声明文件': ['d.ts'],
+      TypeScript: ['ts']
+    },
     defaultUri
   });
   if (!uri) return;

@@ -58,7 +58,7 @@ export interface Profile {
 - **嵌套类型可选**：嵌套对象 / 数组元素可以拆成独立命名类型，也可以内联保留在字段结构中。
 - **注释开关**：`vtt.keepComments` 一键控制是否输出 JSDoc / 行尾注释；关闭后仍会读取注释中的枚举声明。
 - **转换方式可选**：用类型替换原数据，或保留原数据并在其后新增类型。
-- **保存位置可选**：写入当前编辑器、保存到选择的 `.ts` 文件，或每次转换时询问。
+- **保存位置可选**：写入当前编辑器、保存到选择的 `.ts` / `.d.ts` 文件，或每次转换时询问；保存对话框默认使用 `.d.ts`，并优先放在已有声明文件的目录，不再直接丢到项目根目录。
 - **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、源命名和保存位置等。
 - **快捷操作**：命令面板、编辑器右键菜单、资源管理器右键菜单、可自定义快捷键，以及一键切换“保留注释”。
 
@@ -66,28 +66,28 @@ export interface Profile {
 
 ### 方式一：安装 VSIX
 
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.0.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.2.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension dist/vtt-1.3.0.vsix
+   code --install-extension dist/vtt-1.3.2.vsix
    ```
 
 ## 使用
 
-| 场景                              | 操作                                                                                     |
-| --------------------------------- | ---------------------------------------------------------------------------------------- |
-| 选中内容 → 按设置转换             | 选中文本后按 `Ctrl+Alt+T` / `Cmd+Alt+T`，方式由 `vtt.conversionMode` 决定                |
-| 选中内容 → 强制转换为 `type`      | `Ctrl+Alt+V` 后按 `T`，或右键 `VTT` → “转换为 Type”                                      |
-| 选中内容 → 强制转换为 `interface` | `Ctrl+Alt+V` 后按 `I`，或右键 `VTT` → “转换为 Interface”                                 |
-| 选中内容 → 自定义根类型名         | `Ctrl+Alt+Shift+T` / `Cmd+Alt+Shift+T`                                                   |
-| 选中内容 → 保存到新文件           | `Ctrl+Alt+V` 后按 `N`，或右键 `VTT` → “转换到文件…”                                      |
-| 剪贴板 → 当前光标处插入           | 无选区时按 `Ctrl+Alt+T`；或 `Ctrl+Alt+V` 后按 `V`；或右键 `VTT` → “从剪贴板转换（粘贴）” |
-| 整个 JSON 文件 → 新文档           | 编辑器右键 `VTT` → “转换当前文件”，或资源管理器右键 `.json` 文件                         |
-| 切换保留注释                      | 命令面板执行“切换是否保留注释”                                                           |
-| 打开设置 / 配置快捷键             | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键”                                          |
+| 场景                              | 操作                                                              |
+| --------------------------------- | ----------------------------------------------------------------- |
+| 选中内容 → 按设置转换             | `Ctrl+Alt+T` / `Cmd+Alt+T`，方式由 `vtt.conversionMode` 决定      |
+| 选中内容 → 强制转换为 `type`      | `Ctrl+Alt+1` / `Cmd+Alt+1`，或右键 `VTT` → “转换为 Type”          |
+| 选中内容 → 强制转换为 `interface` | `Ctrl+Alt+2` / `Cmd+Alt+2`，或右键 `VTT` → “转换为 Interface”     |
+| 选中内容 → 自定义根类型名         | `Ctrl+Alt+5` / `Cmd+Alt+5`                                        |
+| 选中内容 → 保存到新文件           | `Ctrl+Alt+3` / `Cmd+Alt+3`，或右键 `VTT` → “转换并保存到新文件”   |
+| 剪贴板 / 无选区 → 光标处插入      | `Ctrl+Alt+4` / `Cmd+Alt+4`，或右键 `VTT` → “从剪贴板转换（粘贴）” |
+| 整个 JSON 文件 → 新文档           | 编辑器右键 `VTT` → “转换当前文件”，或资源管理器右键 `.json` 文件  |
+| 切换保留注释                      | 命令面板执行“切换是否保留注释”                                    |
+| 打开设置 / 配置快捷键             | 命令面板执行“打开 VTT 设置” / “配置 VTT 快捷键”                   |
 
-> `Ctrl+Alt+V` 是 VTT 的快捷键前缀，单独按下后需要再按 `T` / `I` / `N` / `V`。使用前缀而不是裸字母，是为了不干扰正常输入。`Ctrl+Alt+T` 仍可直接执行“按设置转换”。
+> 所有快捷键都是一次三键组合，不需要再按第二下；`Ctrl+Alt+T` 仍是“按设置转换”。若与其它扩展冲突，可在“配置 VTT 快捷键”中改写。
 
 所有命令都在命令面板中以 `VTT` 分类出现，例如：
 
@@ -100,14 +100,14 @@ export interface Profile {
 - `VTT: 从剪贴板转换（粘贴）`
 - `VTT: 转换当前文件为 TypeScript 类型`
 
-编辑器中右键选择 `VTT` 子菜单，可以快速选择 type / interface、转换到文件、转换整个 JSON 文件或粘贴转换；资源管理器中的 `.json` / `.jsonc` 文件也有“转换当前文件”。
+编辑器中右键打开一级菜单 `VTT`，所有功能都在二级菜单中：按设置转换、转换为 Type、转换为 Interface、自定义名称、保存到新文件、转换到文件、转换整个 JSON 文件、粘贴转换、切换注释与设置入口。资源管理器中的 `.json` / `.jsonc` 文件也有“转换当前文件”。
 
 ### 保存位置与转换方式
 
 `vtt.saveLocation` 默认为 `current`：
 
 - `current`：写入当前编辑器。选中内容按 `vtt.conversionMode` 替换或追加；剪贴板内容插入光标处；没有可用编辑器时新建 TypeScript 文档。
-- `chooseFile`：每次转换弹出保存对话框，选择或新建一个 `.ts` 文件保存生成结果。
+- `chooseFile`：每次转换弹出保存对话框，选择或新建一个 `.ts` / `.d.ts` 文件保存生成结果；默认位置与文件名见下一节。
 - `ask`：每次转换弹出一个选择框，在“当前编辑器”和“选择文件”之间选择。
 
 `vtt.conversionMode` 默认为 `replace`：
@@ -116,6 +116,17 @@ export interface Profile {
 - `addType`：保留选中的原始数据，并在其后新增生成的类型（适合“先留一份样例数据”）。
 
 从剪贴板转换时忽略 `addType`：结果直接插入鼠标/光标当前所在位置。
+
+### 选择文件时默认保存到哪里（1.3.2 起）
+
+`chooseFile` / `ask` 的保存对话框默认文件名是 `<类型名>.d.ts`，目录按以下顺序选择：
+
+1. 当前活动文件所在目录：如果这个目录里已经有任意 `*.d.ts` 文件，就直接使用；
+2. 从当前目录逐级向 workspace 根目录查找，使用最近一个包含 `*.d.ts` 文件的目录（不会越出 workspace）；
+3. 如果仍未找到，读取最近 `tsconfig.json` 的 `compilerOptions.rootDir`，把默认位置放到这个根源码目录；
+4. 以上都没有时，回退到当前活动文件所在目录。
+
+因此不会再默认把 `Root.d.ts` 放到项目根目录。你仍可在保存对话框里改选其他位置；`*.d.ts` 过滤器和 `.ts` 过滤器都可用。
 
 ## 支持的输入
 
@@ -153,7 +164,7 @@ export interface Profile {
 | `vtt.extractNestedTypes`  | boolean                            | `true`      | 嵌套对象/数组元素拆成独立类型；关闭则内联                |
 | `vtt.enumStyle`           | `enum` \| `union`                  | `enum`      | 注释枚举推演为 `enum` 还是字面量联合类型                 |
 | `vtt.conversionMode`      | `replace` \| `addType`             | `replace`   | 替换原数据，或保留原数据并新增类型                       |
-| `vtt.saveLocation`        | `current` \| `chooseFile` \| `ask` | `current`   | 保存到当前编辑器、选择文件，或每次询问                   |
+| `vtt.saveLocation`        | `current` \| `chooseFile` \| `ask` | `current`   | 保存到当前编辑器、选择文件（默认 .d.ts），或每次询问     |
 | `vtt.clipboardFallback`   | boolean                            | `true`      | 没有选区时读取剪贴板并插入光标处                         |
 
 示例 `settings.json`：
@@ -186,34 +197,34 @@ export interface Profile {
     "when": "editorFocus"
   },
   {
-    "key": "ctrl+alt+v t",
+    "key": "ctrl+alt+1",
     "command": "vtt.convertType",
     "when": "editorFocus"
   },
   {
-    "key": "ctrl+alt+v i",
+    "key": "ctrl+alt+2",
     "command": "vtt.convertInterface",
     "when": "editorFocus"
   },
   {
-    "key": "ctrl+alt+v n",
+    "key": "ctrl+alt+3",
     "command": "vtt.convertNewFile",
     "when": "editorFocus"
   },
   {
-    "key": "ctrl+alt+v v",
+    "key": "ctrl+alt+4",
     "command": "vtt.convertClipboard",
     "when": "editorFocus"
   },
   {
-    "key": "ctrl+alt+shift+t",
+    "key": "ctrl+alt+5",
     "command": "vtt.convertWithName",
     "when": "editorFocus"
   }
 ]
 ```
 
-如果不想使用前缀，也可以把 `key` 改成任意不冲突的组合键，例如 `ctrl+alt+1` 绑定 `vtt.convertType`。
+所有默认键位都可以在 `keybindings.json` 中改成任意不冲突的单次组合键。
 
 ## 注释规则
 
@@ -280,7 +291,7 @@ export type UserState = 'active' | 'disabled';
 ## 已知限制
 
 - `addType` 会把类型追加到选中内容结束行的下一行；如果选中的是表达式中间片段，建议选中完整语句（如 `const user = {...};`）以避免插入位置不符合预期；
-- `chooseFile` 会把生成结果写入所选文件（保存对话框会覆盖同名文件），不会追加到已有文件内容；
+- `chooseFile` 会把生成结果写入所选文件（保存对话框会覆盖同名文件），不会追加到已有文件内容；默认 `.d.ts` 位置按“当前目录 → 上级目录 → tsconfig `rootDir` → 当前目录”选择，未解析 `tsconfig` 的 `extends`，也不会自动创建不存在的 `rootDir` 目录；
 - 数组中元素的注释目前不会保留；
 - 枚举推演只识别字段注释中的 `枚举:` / `枚举：` 或 `enum Name { ... }` 声明；普通提到“枚举”的说明文字不会触发；
 - 注释枚举只根据注释里的声明生成类型，不会校验数据的实际取值是否在枚举范围内；

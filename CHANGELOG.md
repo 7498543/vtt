@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.2
+
+优化“转换到文件”的默认保存位置，默认生成 `.d.ts` 声明文件。
+
+- 保存对话框默认文件名改为 `<类型名>.d.ts`，并增加“TypeScript 声明文件”过滤器。
+- 默认目录按“当前目录是否已有 `.d.ts` → 逐级向上查找最近的 `.d.ts` 目录 → 最近 `tsconfig.json` 的 `compilerOptions.rootDir` → 当前目录”的顺序选择，不再直接把文件放到项目根目录。
+- `tsconfig.json` 支持注释与尾逗号；向上查找不会越过 workspace 根目录。
+- 新增 `src/fileTarget.ts` 及 9 个文件落点/JSONC 解析测试，测试总数 70。
+
+## 1.3.1
+
+优化快捷键与右键菜单体验。
+
+- 快捷键改为一次三键组合，不再需要前缀连按：`Ctrl+Alt+T` 按设置转换、`Ctrl+Alt+1` 转换为 Type、`Ctrl+Alt+2` 转换为 Interface、`Ctrl+Alt+3` 保存到新文件、`Ctrl+Alt+4` 粘贴转换、`Ctrl+Alt+5` 自定义名称（macOS 将 Ctrl 换成 Cmd）。
+- 右键菜单以 `VTT` 为一级菜单，所有功能都收进二级菜单，并补上“转换并保存到新文件”。
+- README 快捷键表与自定义 `keybindings.json` 示例同步更新。
+
 ## 1.3.0
 
 新增转换快捷键与右键菜单。
