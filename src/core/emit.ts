@@ -36,6 +36,14 @@ export interface EmitResult {
   typeCount: number;
 }
 
+/** Extra declaration metadata carried over from TypeScript input. */
+export interface EmitMeta {
+  /** Verbatim `<T, U>` type parameters of the root declaration. */
+  typeParameters?: string;
+  /** Verbatim `extends` bases of a root interface. */
+  heritage?: string[];
+}
+
 interface ObjectDeclaration {
   kind: 'object';
   name: string;
@@ -62,15 +70,19 @@ class Emitter {
   private rootName = 'Root';
   private cursor = 0;
 
-  constructor(private readonly options: EmitOptions) {
+  constructor(
+    private readonly options: EmitOptions,
+    private readonly meta: EmitMeta = {}
+  ) {
     this.indent = options.useTabs ? '\t' : ' '.repeat(Math.max(0, options.indentSize));
     this.quote = options.quoteStyle === 'single' ? "'" : '"';
   }
 
   emit(root: TypeNode, rootComments: string[]): EmitResult {
     this.rootName = this.uniqueName(toTypeName(this.options.rootName, 'Root'));
+    const typeParameters = this.meta.typeParameters ?? '';
 
-    if (root.kind === 'object' && root.fields.length > 0) {
+    if (root.kind === 'object' && (root.fields.length > 0 || this.meta.heritage)) {
       if (this.options.dedupeTypes) {
         this.nameBySignature.set(typeSignature(root), this.rootName);
       }
@@ -87,7 +99,7 @@ class Emitter {
         ? this.formatComment(rootComments.join('\n'), '')
         : [];
       const semi = this.options.semicolons ? ';' : '';
-      const declaration = `${this.exportKeyword()}type ${this.rootName} = ${expr}${semi}`;
+      const declaration = `${this.exportKeyword()}type ${this.rootName}${typeParameters} = ${expr}${semi}`;
       this.rendered.push([...commentBlock, declaration].join('\n'));
       this.flushDeclarations();
     }
@@ -116,12 +128,25 @@ class Emitter {
       : [];
     const fields = this.renderFields(declaration.type.fields, this.indent);
     const semi = this.options.semicolons ? ';' : '';
+    const isRoot = declaration.name === this.rootName;
+    const typeParameters = isRoot ? (this.meta.typeParameters ?? '') : '';
+    const bases = isRoot ? (this.meta.heritage ?? []) : [];
 
     let body: string[];
     if (this.options.declarationKind === 'interface') {
-      body = [`${this.exportKeyword()}interface ${declaration.name} {`, ...fields, '}'];
+      const heritage = bases.length > 0 ? ` extends ${bases.join(', ')}` : '';
+      body = [
+        `${this.exportKeyword()}interface ${declaration.name}${typeParameters}${heritage} {`,
+        ...fields,
+        '}'
+      ];
     } else {
-      body = [`${this.exportKeyword()}type ${declaration.name} = {`, ...fields, `}${semi}`];
+      const heritage = bases.length > 0 ? `${bases.join(' & ')} & ` : '';
+      body = [
+        `${this.exportKeyword()}type ${declaration.name}${typeParameters} = ${heritage}{`,
+        ...fields,
+        `}${semi}`
+      ];
     }
 
     return [...commentBlock, ...body].join('\n');
@@ -174,16 +199,28 @@ class Emitter {
     const semi = this.options.semicolons ? ';' : '';
 
     for (const field of fields) {
+      const leading = this.options.keepComments ? field.leading : [];
+
+      if (field.raw !== undefined) {
+        // TS input: method / index / call signatures are kept as written.
+        if (leading.length > 0) {
+          const doc = this.formatComment(leading.join('\n'), indent);
+          if (doc.length > 0) lines.push(...doc);
+        }
+        lines.push(...this.renderRawMember(field.raw, indent, semi));
+        continue;
+      }
+
       const type = this.typeExpr(field.type, field.key, indent);
-      const optional = field.optional && this.options.optionalWhenMissing ? '?' : '';
-      const readonly = this.options.readonly ? 'readonly ' : '';
+      const optional =
+        field.optional && (field.explicitOptional || this.options.optionalWhenMissing) ? '?' : '';
+      const readonly = field.readonly || this.options.readonly ? 'readonly ' : '';
 
       const trailing = this.options.keepComments ? field.trailing : undefined;
       const multiLineTrailing = trailing && trailing.includes('\n') ? trailing : undefined;
       const inlineTrailing =
         trailing && !trailing.includes('\n') ? trailing.replace(/\s+/g, ' ').trim() : undefined;
 
-      const leading = this.options.keepComments ? field.leading : [];
       const docParts = [...leading];
       if (multiLineTrailing) docParts.push(multiLineTrailing);
 
@@ -200,12 +237,35 @@ class Emitter {
     return lines;
   }
 
+  /** Re-indent a member copied verbatim from TypeScript input. */
+  private renderRawMember(raw: string, indent: string, semi: string): string[] {
+    const lines = raw.split(/\r\n|\r|\n/);
+    const first = lines[0].trim();
+    if (lines.length === 1) return [`${indent}${first}${endsWithSemicolon(first) ? '' : semi}`];
+
+    const rest = lines.slice(1);
+    const shared = commonIndent(rest);
+    const body = rest.map((line) => `${indent}${line.slice(shared).replace(/\s+$/, '')}`);
+    const last = body[body.length - 1].trimEnd();
+    if (!endsWithSemicolon(last)) body[body.length - 1] = `${last}${semi}`;
+    return [`${indent}${first}`, ...body];
+  }
+
+  /** Verbatim type expressions keep their text; simple literals follow the quote setting. */
+  private rawType(text: string): string {
+    const match = /^(?:'([^'\\]*)'|"([^"\\]*)")$/.exec(text);
+    if (!match) return text;
+    return quoteString(match[1] ?? match[2], this.quote);
+  }
+
   private typeExpr(type: TypeNode, suggestion: string, indent: string): string {
     switch (type.kind) {
       case 'primitive':
         return type.name;
       case 'unknown':
         return 'unknown';
+      case 'raw':
+        return this.rawType(type.text);
       case 'object':
         if (type.fields.length === 0) return 'Record<string, unknown>';
         return this.options.extractNestedTypes
@@ -307,10 +367,27 @@ class Emitter {
   }
 }
 
+function endsWithSemicolon(text: string): boolean {
+  const trimmed = text.trimEnd();
+  return trimmed.endsWith(';') || trimmed.endsWith(',');
+}
+
+/** Smallest indentation shared by every non-empty line. */
+function commonIndent(lines: string[]): number {
+  let shared: number | undefined;
+  for (const line of lines) {
+    if (line.trim() === '') continue;
+    const width = line.length - line.trimStart().length;
+    shared = shared === undefined ? width : Math.min(shared, width);
+  }
+  return shared ?? 0;
+}
+
 export function emitTypeScript(
   root: TypeNode,
   rootComments: string[],
-  options: EmitOptions
+  options: EmitOptions,
+  meta?: EmitMeta
 ): EmitResult {
-  return new Emitter(options).emit(root, rootComments);
+  return new Emitter(options, meta).emit(root, rootComments);
 }

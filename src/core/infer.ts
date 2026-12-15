@@ -7,8 +7,14 @@ export interface TypeField {
   key: string;
   type: TypeNode;
   optional: boolean;
+  /** TS input only: the member was declared optional with `?`, always kept. */
+  explicitOptional?: boolean;
+  /** TS input only: the member was declared `readonly`. */
+  readonly?: boolean;
   leading: string[];
   trailing?: string;
+  /** TS input only: a member that cannot be modelled, kept as written. */
+  raw?: string;
 }
 
 export type TypeNode =
@@ -17,6 +23,8 @@ export type TypeNode =
   | { kind: 'array'; element: TypeNode }
   | { kind: 'object'; fields: TypeField[] }
   | { kind: 'union'; members: TypeNode[] }
+  /** A type expression copied verbatim from TypeScript input. */
+  | { kind: 'raw'; text: string }
   | EnumNode;
 
 const PRIMITIVE: Record<Exclude<PrimitiveName, 'null' | 'undefined'>, TypeNode> = {
@@ -54,6 +62,8 @@ export function inferValue(value: SourceValue): TypeNode {
       return UNDEFINED_TYPE;
     case 'unknown':
       return UNKNOWN_TYPE;
+    case 'typeText':
+      return { kind: 'raw', text: value.text };
   }
 }
 
@@ -62,6 +72,19 @@ function inferObject(entries: SourceEntry[]): TypeNode {
   const byKey = new Map<string, TypeField>();
 
   for (const entry of entries) {
+    if (entry.raw !== undefined) {
+      // Method / index / call signatures from TS input are kept as written.
+      fields.push({
+        key: entry.key,
+        type: UNKNOWN_TYPE,
+        optional: false,
+        leading: entry.leading,
+        trailing: entry.trailing,
+        raw: entry.raw
+      });
+      continue;
+    }
+
     const leadingHint = findEnumDirective(entry.leading);
     const trailingHint = entry.trailing ? findEnumDirective([entry.trailing]) : undefined;
 
@@ -95,7 +118,9 @@ function inferObject(entries: SourceEntry[]): TypeNode {
     const field: TypeField = {
       key: entry.key,
       type,
-      optional: false,
+      optional: entry.optional ?? false,
+      explicitOptional: entry.optional,
+      readonly: entry.readonly,
       leading,
       trailing
     };
@@ -174,9 +199,15 @@ function mergeObjects(objects: Array<{ kind: 'object'; fields: TypeField[] }>): 
 
   const order: string[] = [];
   const occurrences = new Map<string, TypeField[]>();
+  const verbatim: TypeField[] = [];
 
   for (const object of objects) {
     for (const field of object.fields) {
+      if (field.raw !== undefined) {
+        // Members kept as written cannot be merged; keep each distinct one.
+        if (!verbatim.some((kept) => kept.raw === field.raw)) verbatim.push(field);
+        continue;
+      }
       const list = occurrences.get(field.key);
       if (list) {
         list.push(field);
@@ -201,12 +232,14 @@ function mergeObjects(objects: Array<{ kind: 'object'; fields: TypeField[] }>): 
       key,
       type: mergeTypes(list.map((field) => field.type)),
       optional: list.some((field) => field.optional) || list.length < total,
+      explicitOptional: list.some((field) => field.explicitOptional) || undefined,
+      readonly: list.every((field) => field.readonly) || undefined,
       leading,
       trailing
     };
   });
 
-  return { kind: 'object', fields };
+  return { kind: 'object', fields: [...fields, ...verbatim] };
 }
 
 function mergeComments(left: string[], right: string[]): string[] {
@@ -233,6 +266,8 @@ export function typeSignature(type: TypeNode): string {
         .join(',')}}`;
     case 'union':
       return `u(${type.members.map(typeSignature).sort().join('|')})`;
+    case 'raw':
+      return `r(${type.text})`;
     case 'enum':
       return enumSignature(type);
   }

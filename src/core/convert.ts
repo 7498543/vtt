@@ -16,15 +16,36 @@ export interface ConvertResult extends EmitResult {
 }
 
 /**
- * Convert JSON / JSONC / a JS object literal into TypeScript type declarations.
+ * Convert JSON / JSONC / a JS object literal, or an existing TypeScript
+ * declaration, into TypeScript type declarations.
  * Throws {@link import('./parser').ParseError} on invalid input.
  */
 export function convertToTypeScript(source: string, options: ConvertOptions): ConvertResult {
   const document = parseSource(source);
-  const type = inferDocument(document);
   const sourceName = options.sourceNameOverride ?? document.sourceName;
   const rootName = options.preferSourceName && sourceName ? sourceName : options.rootName;
-  const result = emitTypeScript(type, document.leading, { ...options, rootName });
+
+  if (document.passthrough !== undefined) {
+    // Input is already TypeScript: keep it as written instead of failing.
+    return {
+      code: `${document.passthrough.trimEnd()}\n`,
+      rootName,
+      typeCount: 1,
+      inputLength: source.length,
+      sourceName
+    };
+  }
+
+  const type = inferDocument(document);
+  const result = emitTypeScript(
+    type,
+    document.leading,
+    { ...options, rootName },
+    {
+      typeParameters: document.typeParameters,
+      heritage: document.heritage
+    }
+  );
   return { ...result, inputLength: source.length, sourceName };
 }
 

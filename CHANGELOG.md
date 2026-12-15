@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.3
+
+支持选中内容本身就是 TypeScript 声明，并补充英文文档与项目说明。
+
+- 新增“已是 TypeScript 也能转换”：选中 `interface` / `type` 声明触发转换不再报错，而是按当前设置重新排版。
+- 保留声明信息：类型名、`<T, U>` 泛型参数、`extends` 基类、`readonly`、`?` 可选标记、方法签名、索引签名、成员上方注释（转为 JSDoc）与行尾注释。
+- 类型表达式原样保留：联合类型、条件类型、字面量类型、函数类型、`Array<{ ... }>` 等不再被改写，只按 `vtt.quoteStyle` 调整字符串字面量的引号。
+- 简单对象字面量成员仍走原有推断，可继续按 `vtt.extractNestedTypes` 拆出独立嵌套类型。
+- 新增透传回退：映射类型（`[K in keyof T]`）、`declare` / `enum` / `class` / `namespace` 声明、以及多段声明无法安全改写时原样输出，不再抛出解析错误。
+- `type` 别名输入中的 `extends` 输出为交叉类型 `Base & { ... }`，`interface` 输入保持 `extends Base`。
+- 新增 `src/core/parser.ts` 的 TS 声明解析与 `passthroughDocument()`，`infer.ts` 新增逐字类型节点，`emit.ts` 新增泛型/继承与成员级修饰符渲染。
+- 新增 10 个已有 TypeScript 输入的测试，测试总数 80。
+- 新增英文文档 `README.en.md`，与中文 `README.md` 双向互链并保持配置表一致。
+- 新增 `AGENTS.md`：目录职责、数据流、编码约束与改动同步清单；已加入 `.vscodeignore`，不随 VSIX 发布。
+
 ## 1.3.2
 
 优化“转换到文件”的默认保存位置，默认生成 `.d.ts` 声明文件。

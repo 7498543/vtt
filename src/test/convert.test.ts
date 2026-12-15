@@ -794,6 +794,142 @@ describe('source names', () => {
   });
 });
 
+describe('existing TypeScript input', () => {
+  /** TypeScript input keeps the name it was declared with. */
+  function tsIn(source: string, overrides: Partial<ConvertOptions> = {}): string {
+    return ts(source, { preferSourceName: true, ...overrides });
+  }
+
+  test('an interface keeps its name, literal types and members', () => {
+    assert.equal(
+      tsIn(
+        [
+          'export interface AssignedCustomer {',
+          '  customer_id: 58;',
+          "  custom_name: '测试新分配';",
+          '}'
+        ].join('\n')
+      ),
+      [
+        'export interface AssignedCustomer {',
+        '  customer_id: 58;',
+        '  custom_name: "测试新分配";',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('a type alias body is copied verbatim', () => {
+    assert.equal(tsIn("type Status = 'a' | 'b';"), "export type Status = 'a' | 'b';");
+    assert.equal(
+      tsIn('type Maybe<T> = T extends string ? A : B;'),
+      'export type Maybe<T> = T extends string ? A : B;'
+    );
+  });
+
+  test('generics and extends are preserved', () => {
+    assert.equal(
+      tsIn(
+        [
+          'interface Page<T> extends Base<T>, Other {',
+          '  items: T[];',
+          '  total: number;',
+          '}'
+        ].join('\n')
+      ),
+      [
+        'export interface Page<T> extends Base<T>, Other {',
+        '  items: T[];',
+        '  total: number;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('extends becomes an intersection for type aliases', () => {
+    assert.equal(
+      tsIn(['interface Page extends Base {', '  total: number;', '}'].join('\n'), {
+        declarationKind: 'type'
+      }),
+      ['export type Page = Base & {', '  total: number;', '};'].join('\n')
+    );
+  });
+
+  test('readonly and optional modifiers survive', () => {
+    assert.equal(
+      tsIn(['interface User {', '  readonly id: number;', '  name?: string;', '}'].join('\n'), {
+        optionalWhenMissing: false
+      }),
+      ['export interface User {', '  readonly id: number;', '  name?: string;', '}'].join('\n')
+    );
+  });
+
+  test('method and index signatures are kept as written', () => {
+    assert.equal(
+      tsIn(
+        [
+          'interface Api {',
+          '  get(id: string): Promise<Foo>;',
+          '  [key: string]: unknown;',
+          '}'
+        ].join('\n')
+      ),
+      [
+        'export interface Api {',
+        '  get(id: string): Promise<Foo>;',
+        '  [key: string]: unknown;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('nested object type literals are still expanded', () => {
+    assert.equal(
+      tsIn(['interface User {', '  address: { city: string };', '}'].join('\n')),
+      [
+        'export interface User {',
+        '  address: Address;',
+        '}',
+        '',
+        'export interface Address {',
+        '  city: string;',
+        '}'
+      ].join('\n')
+    );
+  });
+
+  test('comments above members become JSDoc', () => {
+    assert.equal(
+      tsIn(['interface User {', '  /** 用户 ID */', '  id: number;', '}'].join('\n')),
+      ['export interface User {', '  /** 用户 ID */', '  id: number;', '}'].join('\n')
+    );
+  });
+
+  test('unsupported declarations are passed through unchanged', () => {
+    const mapped = ['type Mapped<T> = {', '  [K in keyof T]: T[K];', '};'].join('\n');
+    assert.equal(tsIn(mapped), mapped);
+
+    const twoInterfaces = [
+      'interface A {',
+      '  a: string;',
+      '}',
+      '',
+      'interface B {',
+      '  b: string;',
+      '}'
+    ].join('\n');
+    assert.equal(tsIn(twoInterfaces), twoInterfaces);
+
+    const enumSource = ['enum Color {', '  Red = 1,', '  Blue = 2', '}'].join('\n');
+    assert.equal(tsIn(enumSource), enumSource);
+  });
+
+  test('the declaration name is reused as the root type name', () => {
+    assert.equal(parseSource('interface User { id: number }').sourceName, 'User');
+    assert.equal(parseSource('export declare type Alias = string;').sourceName, 'Alias');
+  });
+});
+
 describe('parser errors', () => {
   test('empty input', () => {
     assert.throws(() => convert('  '), /内容为空/);

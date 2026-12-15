@@ -2,6 +2,8 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
+中文 · [English](./docs/README.en.md)
+
 把 **JSON / JSONC / JavaScript 对象字面量**一键转换成 TypeScript 类型。
 
 支持选中文本、剪贴板、整个 JSON 文件三种入口；可保留注释、自动合并数组元素、按字段生成嵌套类型，并提供了可配置的快捷键、数组写法、嵌套类型拆出方式、注释开关、源命名、替换/新增类型与保存位置。注释中的枚举声明也能直接推演成 `enum` 或字面量联合类型。
@@ -66,11 +68,11 @@ export interface Profile {
 
 ### 方式一：安装 VSIX
 
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.2.vsix`。
+1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.3.vsix`。
 2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
 
    ```bash
-   code --install-extension dist/vtt-1.3.2.vsix
+   code --install-extension dist/vtt-1.3.3.vsix
    ```
 
 ## 使用
@@ -135,6 +137,7 @@ export interface Profile {
 - JavaScript 对象字面量：单引号 / 双引号 / 反引号字符串、无引号属性名、行尾逗号、数字键；
 - 常见包裹写法：`const config = { ... }`、`let` / `var`、`export const config = ...`、`export default { ... }`、`as const`、末尾分号；
 - 带简单类型标注的声明，如 `const config: Config = { ... }`；也可以只选中右侧的值，类型名会自动取自同一行或上一行的变量名；
+- 已经是 TypeScript 的声明：`interface` / `type` 会按当前设置重新排版并保留名称、泛型参数、`extends`、`readonly`、`?`、方法签名与索引签名，类型表达式原样保留；映射类型、`enum`、`class`、多段声明等无法安全改写的写法会原样输出，不再报错；
 - 十六进制 / 二进制 / 八进制 / 科学计数法数字，`null`、`undefined`、`NaN`、`Infinity` 以及普通标识符（推断为 `unknown`）。
 
 有命名时根类型名直接使用该名称（例如 `const user = ...` → `User`）；没有命名时使用 `vtt.rootTypeName`。关闭 `vtt.useSourceName` 可强制使用根类型名。

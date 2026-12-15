@@ -13,6 +13,12 @@ export interface SourceEntry {
   leading: string[];
   /** A comment that followed the member on the same line. */
   trailing?: string;
+  /** TS input only: the member was declared with `readonly`. */
+  readonly?: boolean;
+  /** TS input only: the member was declared optional with `?`. */
+  optional?: boolean;
+  /** TS input only: a member that cannot be modelled, kept as written. */
+  raw?: string;
 }
 
 export type SourceValue =
@@ -23,7 +29,9 @@ export type SourceValue =
   | { kind: 'boolean'; value: boolean }
   | { kind: 'null' }
   | { kind: 'undefined' }
-  | { kind: 'unknown'; raw: string };
+  | { kind: 'unknown'; raw: string }
+  /** A type expression copied verbatim from TypeScript input. */
+  | { kind: 'typeText'; text: string };
 
 export interface ParsedDocument {
   root: SourceValue;
@@ -31,6 +39,12 @@ export interface ParsedDocument {
   leading: string[];
   /** Variable/assignment name around the value, when one was present. */
   sourceName?: string;
+  /** TS input only: verbatim `<T, U>` type parameters of the declaration. */
+  typeParameters?: string;
+  /** TS input only: verbatim `extends` bases of an interface. */
+  heritage?: string[];
+  /** Input that is already TypeScript, kept as-is when it cannot be parsed. */
+  passthrough?: string;
 }
 
 export class ParseError extends Error {
@@ -51,11 +65,64 @@ interface Token {
   line: number;
   column: number;
   offset: number;
+  endOffset: number;
   endLine: number;
   block?: boolean;
 }
 
 const MAX_DEPTH = 200;
+
+/** Punctuation used by JSON values and TypeScript type expressions. */
+const PUNCTUATION = new Set([
+  '{',
+  '}',
+  '[',
+  ']',
+  '(',
+  ')',
+  ':',
+  ',',
+  '=',
+  ';',
+  '|',
+  '&',
+  '<',
+  '>',
+  '?',
+  '!',
+  '.',
+  '*',
+  '@',
+  '#',
+  '~',
+  '^',
+  '%'
+]);
+
+const TYPE_OPENERS = new Set(['{', '[', '(', '<']);
+const CLOSING_PUNCTUATION: Record<string, string> = { '{': '}', '[': ']', '(': ')', '<': '>' };
+
+/** Punctuation that ends a type expression at the top level. */
+const TYPE_TERMINATORS = new Set([';', ',', '}', ']', ')']);
+
+/** An `extends` clause ends where the interface body or the next base starts. */
+const EXTENDS_TERMINATORS = new Set(['{', ',']);
+
+const TYPE_CONTINUATION_AFTER = new Set(['|', '&', ':', '<', '(', '[', '{', '=', '.']);
+const TYPE_CONTINUATION_BEFORE = new Set(['|', '&', ':', '<', '(', '[', '.']);
+const TYPE_CONTINUATION_WORDS = new Set(['extends', 'in', 'is', 'keyof', 'typeof', 'infer']);
+
+/** TypeScript declarations this parser understands (and can copy verbatim). */
+const TS_DECLARATION_HEADER =
+  /^\s*(?:(?:\/\/[^\n]*\r?\n)|(?:\/\*[\s\S]*?\*\/)\s*)*(?:export\s+)?(?:declare\s+)?(?:interface|type|enum|namespace|module|class|declare|abstract)\s+[A-Za-z_$]/;
+
+const TS_DECLARATION_NAME = /\b(?:interface|type|enum|class)\s+([A-Za-z_$][\w$]*)/;
+
+/** `[K in keyof T]: T[K]` — a mapped type, which no object shape can express. */
+const MAPPED_TYPE_MEMBER = /^\[[^\]]*\bin\b/;
+
+/** Thrown when TypeScript input uses syntax this parser does not understand. */
+class UnsupportedTypeScriptError extends Error {}
 
 function isLineBreak(ch: string): boolean {
   return ch === '\n' || ch === '\r';
@@ -87,6 +154,18 @@ function normalizeComment(raw: string, block: boolean): string {
     text = text.replace(/^\/\//, '').trim();
   }
   return text.trim() === '' ? '' : text;
+}
+
+/**
+ * TypeScript lets a type expression continue on the next line, so a line
+ * break only ends it when neither side of the break suggests continuation.
+ */
+function continuesOnNextLine(previous: Token, next: Token): boolean {
+  if (previous.type === 'punct' && TYPE_CONTINUATION_AFTER.has(previous.value)) return true;
+  if (previous.type === 'word' && TYPE_CONTINUATION_WORDS.has(previous.value)) return true;
+  if (next.type === 'punct' && TYPE_CONTINUATION_BEFORE.has(next.value)) return true;
+  if (next.type === 'word' && next.value === 'extends') return true;
+  return false;
 }
 
 class Lexer {
@@ -122,13 +201,14 @@ class Lexer {
           this.advance();
         }
         const raw = this.source.slice(start, this.index);
-        this.push(
+        const token = this.push(
           'comment',
           normalizeComment(`//${raw}`, false),
           startLine,
           startColumn,
           startOffset
         );
+        token.endOffset = this.index;
         continue;
       }
 
@@ -143,7 +223,7 @@ class Lexer {
             this.advance();
             this.advance();
             terminated = true;
-            this.push(
+            const token = this.push(
               'comment',
               normalizeComment(raw, true),
               startLine,
@@ -151,6 +231,8 @@ class Lexer {
               startOffset,
               true
             );
+            token.endOffset = this.index;
+            token.endLine = this.line;
             break;
           }
           this.advance();
@@ -161,18 +243,9 @@ class Lexer {
         continue;
       }
 
-      if (
-        ch === '{' ||
-        ch === '}' ||
-        ch === '[' ||
-        ch === ']' ||
-        ch === ':' ||
-        ch === ',' ||
-        ch === '=' ||
-        ch === ';'
-      ) {
+      if (PUNCTUATION.has(ch!)) {
         this.advance();
-        this.push('punct', ch, startLine, startColumn, startOffset);
+        this.push('punct', ch!, startLine, startColumn, startOffset);
         continue;
       }
 
@@ -180,6 +253,7 @@ class Lexer {
         const value = this.readString(ch, startLine, startColumn, startOffset);
         const token = this.push('string', value, startLine, startColumn, startOffset);
         token.endLine = this.line;
+        token.endOffset = this.index;
         continue;
       }
 
@@ -216,7 +290,16 @@ class Lexer {
     offset: number,
     block?: boolean
   ): Token {
-    const token: Token = { type, value, line, column, offset, endLine: line, block };
+    const token: Token = {
+      type,
+      value,
+      line,
+      column,
+      offset,
+      endOffset: offset + value.length,
+      endLine: line,
+      block
+    };
     this.tokens.push(token);
     return token;
   }
@@ -354,7 +437,10 @@ class Parser {
   private pos = 0;
   private depth = 0;
 
-  constructor(private readonly tokens: Token[]) {}
+  constructor(
+    private readonly tokens: Token[],
+    private readonly source: string
+  ) {}
 
   parseDocument(): ParsedDocument {
     const leading: string[] = [];
@@ -394,6 +480,405 @@ class Parser {
     }
 
     return { root, leading, sourceName };
+  }
+
+  /** True when the token stream starts with an `interface` / `type` declaration. */
+  looksLikeTypeScriptDeclaration(): boolean {
+    let index = this.pos;
+    const skip = () => {
+      while (this.tokens[index]?.type === 'comment') index++;
+    };
+
+    skip();
+    let token = this.tokens[index];
+    if (!token || token.type !== 'word') return false;
+
+    if (token.value === 'export') {
+      index++;
+      skip();
+      token = this.tokens[index];
+    }
+    if (token?.type === 'word' && token.value === 'declare') {
+      index++;
+      skip();
+      token = this.tokens[index];
+    }
+
+    if (!token || token.type !== 'word') return false;
+    if (token.value !== 'interface' && token.value !== 'type') return false;
+
+    const name = this.tokens[index + 1];
+    return !!name && name.type === 'word';
+  }
+
+  /**
+   * True when the input is a TypeScript declaration this parser cannot model
+   * (`declare global`, `enum`, `class`, `namespace`, …). Those are kept as
+   * written instead of failing the conversion.
+   */
+  startsUnsupportedDeclaration(): boolean {
+    let index = this.pos;
+    const skip = () => {
+      while (this.tokens[index]?.type === 'comment') index++;
+    };
+
+    skip();
+    let token = this.tokens[index];
+    if (!token || token.type !== 'word') return false;
+
+    if (token.value === 'export') {
+      index++;
+      skip();
+      token = this.tokens[index];
+    }
+
+    if (token?.type === 'word' && token.value === 'declare') {
+      // `declare` always introduces an ambient declaration.
+      return true;
+    }
+
+    if (!token || token.type !== 'word') return false;
+    const next = this.tokens[index + 1];
+    switch (token.value) {
+      case 'namespace':
+      case 'module':
+      case 'class':
+        return next?.type === 'word' || next?.type === 'string';
+      case 'abstract':
+        return next?.type === 'word' && next.value === 'class';
+      case 'enum':
+        return next?.type === 'word';
+      default:
+        return false;
+    }
+  }
+
+  /**
+   * Parse a TypeScript declaration (`interface` / `type`) so converting input
+   * that is already TypeScript keeps working. Types are copied as written.
+   */
+  parseTypeScriptDocument(): ParsedDocument {
+    const leading: string[] = [];
+    while (this.peek().type === 'comment') {
+      const token = this.next();
+      if (token.value) leading.push(token.value);
+    }
+    this.skipComments();
+
+    this.skipWord('export');
+    this.skipComments();
+    this.skipWord('declare');
+    this.skipComments();
+
+    const keyword = this.peek();
+    if (keyword.type !== 'word' || (keyword.value !== 'interface' && keyword.value !== 'type')) {
+      throw new UnsupportedTypeScriptError('不是 interface / type 声明');
+    }
+    this.next();
+    this.skipComments();
+
+    const name = this.peek();
+    if (name.type !== 'word') {
+      throw new UnsupportedTypeScriptError('缺少类型名称');
+    }
+    this.next();
+    this.skipComments();
+
+    const typeParameters = this.parseTypeParameters();
+    this.skipComments();
+
+    if (keyword.value === 'interface') {
+      const heritage = this.parseHeritage();
+      this.skipComments();
+      const root = this.parseTypeBody();
+      this.expectEndOfDeclaration();
+      return { root, leading, sourceName: name.value, typeParameters, heritage };
+    }
+
+    if (!this.isPunct('=')) {
+      throw new UnsupportedTypeScriptError('缺少 =');
+    }
+    this.next();
+    this.skipComments();
+    const root = this.parseTypeValue();
+    this.expectEndOfDeclaration();
+    return { root, leading, sourceName: name.value, typeParameters };
+  }
+
+  private skipWord(word: string): void {
+    const token = this.peek();
+    if (token.type === 'word' && token.value === word) this.next();
+  }
+
+  /** Copy `<T, U>` verbatim; `undefined` when the declaration has none. */
+  private parseTypeParameters(): string | undefined {
+    if (!this.isPunct('<')) return undefined;
+
+    const start = this.peek().offset;
+    let end = start;
+    let depth = 0;
+
+    while (this.peek().type !== 'eof') {
+      const token = this.peek();
+      if (token.type === 'punct') {
+        if (token.value === '<') {
+          depth++;
+        } else if (token.value === '>') {
+          depth--;
+          if (depth <= 0) {
+            end = token.endOffset;
+            this.next();
+            break;
+          }
+        } else if (
+          token.value === '=' &&
+          this.peekAt(1)?.type === 'punct' &&
+          this.peekAt(1)!.value === '>'
+        ) {
+          // `=>` inside a default type argument is not the end of the list.
+          this.next();
+          const arrow = this.next();
+          end = arrow.endOffset;
+          continue;
+        }
+      }
+      end = token.endOffset;
+      this.next();
+    }
+
+    if (depth > 0) throw new UnsupportedTypeScriptError('类型参数没有闭合');
+    return this.source.slice(start, end).trim();
+  }
+
+  /** Copy the `extends A, B` bases of an interface verbatim. */
+  private parseHeritage(): string[] | undefined {
+    const token = this.peek();
+    if (token.type !== 'word' || token.value !== 'extends') return undefined;
+    this.next();
+    this.skipComments();
+
+    const bases: string[] = [];
+    for (;;) {
+      const text = this.scanTypeExpression(EXTENDS_TERMINATORS).trim();
+      if (text !== '') bases.push(text);
+      if (!this.isPunct(',')) break;
+      this.next();
+      this.skipComments();
+    }
+
+    return bases.length > 0 ? bases : undefined;
+  }
+
+  /** Parse the `{ ... }` body of an interface or object type literal. */
+  private parseTypeBody(): SourceValue {
+    this.enter('类型嵌套层级过深');
+    this.expectPunct('{');
+
+    const entries: SourceEntry[] = [];
+    let pending: string[] = [];
+    let last: SourceEntry | undefined;
+    let lastEndLine = 0;
+
+    for (;;) {
+      while (this.peek().type === 'comment') {
+        const comment = this.next();
+        if (!comment.value) continue;
+        if (last && comment.line === lastEndLine) {
+          last.trailing = appendComment(last.trailing, comment.value);
+        } else {
+          pending.push(comment.value);
+        }
+      }
+
+      if (this.peek().type === 'eof') {
+        const token = this.peek();
+        throw new ParseError('类型声明没有闭合（缺少 }）', token.line, token.column, token.offset);
+      }
+      if (this.isPunct('}')) {
+        this.next();
+        break;
+      }
+      if (this.isPunct(';') || this.isPunct(',')) {
+        this.next();
+        continue;
+      }
+
+      const entry = this.parseTypeMember(pending);
+      pending = [];
+      entries.push(entry);
+      last = entry;
+      lastEndLine = this.previousEndLine();
+
+      while (this.peek().type === 'comment') {
+        const comment = this.next();
+        if (!comment.value) continue;
+        if (comment.line === lastEndLine) {
+          entry.trailing = appendComment(entry.trailing, comment.value);
+        } else {
+          pending.push(comment.value);
+        }
+      }
+    }
+
+    this.depth--;
+    return { kind: 'object', entries };
+  }
+
+  private parseTypeMember(leading: string[]): SourceEntry {
+    this.skipComments();
+    const memberStart = this.pos;
+    let readonly = false;
+
+    if (this.isReadonlyModifier()) {
+      readonly = true;
+      this.next();
+      this.skipComments();
+    }
+
+    const token = this.peek();
+
+    if (token.type === 'word' || token.type === 'string' || token.type === 'number') {
+      this.next();
+
+      let optional = false;
+      if (this.isPunct('?')) {
+        optional = true;
+        this.next();
+      }
+
+      if (this.isPunct(':')) {
+        this.next();
+        const value = this.parseTypeValue();
+        return {
+          key: token.value,
+          value,
+          leading,
+          readonly: readonly || undefined,
+          optional: optional || undefined
+        };
+      }
+    }
+
+    // Method, call, construct and index signatures are kept as written.
+    this.pos = memberStart;
+    const raw = this.scanTypeExpression().trim();
+    if (MAPPED_TYPE_MEMBER.test(raw)) {
+      // `[K in keyof T]: T[K]` is a mapped type, not an object member.
+      throw new UnsupportedTypeScriptError('映射类型');
+    }
+    return {
+      key: '',
+      value: { kind: 'unknown', raw: '' },
+      leading,
+      raw
+    };
+  }
+
+  private isReadonlyModifier(): boolean {
+    const token = this.peek();
+    if (token.type !== 'word' || token.value !== 'readonly') return false;
+    const next = this.peekAt(1);
+    if (!next) return false;
+    if (next.type === 'word' || next.type === 'string' || next.type === 'number') return true;
+    return next.type === 'punct' && next.value === '[';
+  }
+
+  private parseTypeValue(): SourceValue {
+    this.skipComments();
+
+    if (this.isPunct('{')) {
+      const start = this.pos;
+      const object = this.parseTypeBody();
+      if (!this.typeContinuesAfterObject()) return object;
+      this.pos = start;
+    }
+
+    return { kind: 'typeText', text: this.scanTypeExpression().trim() };
+  }
+
+  /**
+   * `{ a: 1 }` followed by `| null`, `[]`, `extends ...` or `?` is a larger
+   * type expression, so the object literal has to be copied verbatim instead.
+   */
+  private typeContinuesAfterObject(): boolean {
+    const token = this.peek();
+    const previous = this.tokens[this.pos - 1];
+    const sameLine = previous ? token.line === previous.endLine : false;
+
+    if (token.type === 'punct') {
+      if (token.value === '|' || token.value === '&' || token.value === '?') return true;
+      if (token.value === '[') return sameLine;
+      return false;
+    }
+    if (token.type === 'word') {
+      return token.value === 'extends' || token.value === 'in' || token.value === 'is';
+    }
+    return false;
+  }
+
+  /**
+   * Copy a type expression verbatim, balancing nested groups. TypeScript
+   * allows newline separated members, so a line break only ends the
+   * expression when it cannot continue on the next line.
+   */
+  private scanTypeExpression(extraTerminators?: ReadonlySet<string>): string {
+    const first = this.peek();
+    const start = first.offset;
+    let end = first.endOffset;
+    const stack: string[] = [];
+    let previous: Token | undefined;
+
+    while (this.peek().type !== 'eof') {
+      const token = this.peek();
+
+      if (stack.length === 0) {
+        if (token.type === 'comment') break;
+        if (token.type === 'punct' && TYPE_TERMINATORS.has(token.value)) break;
+        if (token.type === 'punct' && extraTerminators?.has(token.value)) break;
+        if (previous && token.line > previous.endLine && !continuesOnNextLine(previous, token)) {
+          break;
+        }
+      }
+
+      if (token.type === 'punct') {
+        if (
+          token.value === '=' &&
+          this.peekAt(1)?.type === 'punct' &&
+          this.peekAt(1)!.value === '>'
+        ) {
+          this.next();
+          previous = this.next();
+          end = previous.endOffset;
+          continue;
+        }
+        if (TYPE_OPENERS.has(token.value)) {
+          stack.push(CLOSING_PUNCTUATION[token.value]);
+        } else if (stack.length > 0 && token.value === stack[stack.length - 1]) {
+          stack.pop();
+        }
+      }
+
+      end = token.endOffset;
+      previous = token;
+      this.next();
+    }
+
+    return this.source.slice(start, end);
+  }
+
+  private expectEndOfDeclaration(): void {
+    this.skipComments();
+    if (this.isPunct(';')) {
+      this.next();
+      this.skipComments();
+    }
+    if (this.peek().type !== 'eof') {
+      throw new UnsupportedTypeScriptError('声明之后还有多余内容');
+    }
+  }
+
+  private peekAt(offset: number): Token | undefined {
+    return this.tokens[this.pos + offset];
   }
 
   /**
@@ -747,7 +1232,9 @@ function appendComment(existing: string | undefined, next: string): string {
 }
 
 /**
- * Parse JSON / JSONC / a JS object literal.
+ * Parse JSON / JSONC / a JS object literal, or an existing TypeScript
+ * `interface` / `type` declaration. Declarations that use syntax this parser
+ * cannot model are returned as {@link ParsedDocument.passthrough}.
  * Throws {@link ParseError} with a human readable Chinese message on failure.
  */
 export function parseSource(source: string): ParsedDocument {
@@ -755,8 +1242,42 @@ export function parseSource(source: string): ParsedDocument {
     throw new ParseError('内容为空', 1, 1, 0);
   }
 
-  const tokens = new Lexer(source).tokenize();
-  return new Parser(tokens).parseDocument();
+  const looksLikeTypeScript = TS_DECLARATION_HEADER.test(source);
+
+  let tokens: Token[];
+  try {
+    tokens = new Lexer(source).tokenize();
+  } catch (error) {
+    if (looksLikeTypeScript && error instanceof ParseError) return passthroughDocument(source);
+    throw error;
+  }
+
+  const parser = new Parser(tokens, source);
+
+  if (!parser.looksLikeTypeScriptDeclaration()) {
+    if (looksLikeTypeScript || parser.startsUnsupportedDeclaration()) {
+      return passthroughDocument(source);
+    }
+    return parser.parseDocument();
+  }
+
+  try {
+    return parser.parseTypeScriptDocument();
+  } catch (error) {
+    if (error instanceof UnsupportedTypeScriptError) return passthroughDocument(source);
+    throw error;
+  }
+}
+
+/** Keep TypeScript input that cannot be modelled so the text survives conversion. */
+function passthroughDocument(source: string): ParsedDocument {
+  const name = TS_DECLARATION_NAME.exec(source)?.[1];
+  return {
+    root: { kind: 'unknown', raw: '' },
+    leading: [],
+    sourceName: name,
+    passthrough: source
+  };
 }
 
 export function formatParseError(error: unknown): string {
