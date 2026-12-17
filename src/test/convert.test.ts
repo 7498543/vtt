@@ -275,6 +275,38 @@ describe('JSONC and JavaScript literals', () => {
     );
   });
 
+  test('a dangling comma from copying one array element is ignored', () => {
+    const element = [
+      '{',
+      '\t\t\t\t"id": 1,',
+      '\t\t\t\t"execute_name": "ji",',
+      '\t\t\t\t"reason": "添加别称",',
+      '\t\t\t\t"type_name": "发块"',
+      '\t\t\t},'
+    ].join('\n');
+
+    assert.equal(
+      ts(element),
+      [
+        'export interface Root {',
+        '  id: number;',
+        '  execute_name: string;',
+        '  reason: string;',
+        '  type_name: string;',
+        '}'
+      ].join('\n')
+    );
+    assert.equal(
+      ts('interface A {\n  a: string;\n},'),
+      ['export interface Root {', '  a: string;', '}'].join('\n')
+    );
+    assert.equal(
+      ts(['{"a":1},', '// 从数组里复制的最后一个元素'].join('\n')),
+      ['export interface Root {', '  a: number;', '}'].join('\n')
+    );
+    assert.throws(() => convert('{"a":1}, {"b":2}'), /多余的内容 “{”/);
+  });
+
   test('export const and other declaration wrappers are tolerated', () => {
     assert.equal(
       ts('export const config = { id: 1 } as const;'),
@@ -922,6 +954,13 @@ describe('existing TypeScript input', () => {
 
     const enumSource = ['enum Color {', '  Red = 1,', '  Blue = 2', '}'].join('\n');
     assert.equal(tsIn(enumSource), enumSource);
+  });
+
+  test('a dangling comma after the declaration is ignored', () => {
+    assert.equal(
+      tsIn(['interface A {', '  a: string;', '},'].join('\n')),
+      ['export interface A {', '  a: string;', '}'].join('\n')
+    );
   });
 
   test('the declaration name is reused as the root type name', () => {

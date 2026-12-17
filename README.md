@@ -64,17 +64,6 @@ export interface Profile {
 - **完全可配置**：`interface` / `type`、`export`、缩进、引号、分号、`readonly`、数组单数化、结构去重、枚举风格、源命名和保存位置等。
 - **快捷操作**：命令面板、编辑器右键菜单、资源管理器右键菜单、可自定义快捷键，以及一键切换“保留注释”。
 
-## 安装
-
-### 方式一：安装 VSIX
-
-1. 在仓库根目录运行 `npm install && npm run vsix`，生成 `dist/vtt-1.3.3.vsix`。
-2. VS Code 中执行 `Extensions: Install from VSIX...`，选择该文件；或运行：
-
-   ```bash
-   code --install-extension dist/vtt-1.3.3.vsix
-   ```
-
 ## 使用
 
 | 场景                              | 操作                                                              |
@@ -136,6 +125,7 @@ export interface Profile {
 - JSONC：`//` 与 `/* */` 注释、行尾逗号；
 - JavaScript 对象字面量：单引号 / 双引号 / 反引号字符串、无引号属性名、行尾逗号、数字键；
 - 常见包裹写法：`const config = { ... }`、`let` / `var`、`export const config = ...`、`export default { ... }`、`as const`、末尾分号；
+- 从数组里复制出来的单个元素：结尾多出一个逗号（`{ ... },`）也能解析，逗号后还有内容时才会报错；
 - 带简单类型标注的声明，如 `const config: Config = { ... }`；也可以只选中右侧的值，类型名会自动取自同一行或上一行的变量名；
 - 已经是 TypeScript 的声明：`interface` / `type` 会按当前设置重新排版并保留名称、泛型参数、`extends`、`readonly`、`?`、方法签名与索引签名，类型表达式原样保留；映射类型、`enum`、`class`、多段声明等无法安全改写的写法会原样输出，不再报错；
 - 十六进制 / 二进制 / 八进制 / 科学计数法数字，`null`、`undefined`、`NaN`、`Infinity` 以及普通标识符（推断为 `unknown`）。

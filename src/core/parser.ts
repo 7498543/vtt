@@ -468,9 +468,10 @@ class Parser {
       this.next();
     }
     this.skipComments();
+    this.skipDanglingComma();
 
     if (this.peek().type !== 'eof') {
-      const token = this.peek();
+      const token = this.excessToken();
       throw new ParseError(
         `根节点之后还有多余的内容 “${token.value}”`,
         token.line,
@@ -872,9 +873,43 @@ class Parser {
       this.next();
       this.skipComments();
     }
+    this.skipDanglingComma();
     if (this.peek().type !== 'eof') {
       throw new UnsupportedTypeScriptError('声明之后还有多余内容');
     }
+  }
+
+  /**
+   * Ignore a comma left over from copying one element out of a larger array
+   * or object (`{ ... },`). It is only dropped when nothing but comments
+   * follows, so real trailing content still reports an error.
+   */
+  private skipDanglingComma(): void {
+    if (!this.isPunct(',')) return;
+
+    for (let index = this.pos + 1; index < this.tokens.length; index++) {
+      const token = this.tokens[index];
+      if (token.type === 'comment') continue;
+      if (token.type !== 'eof') return;
+    }
+
+    this.next();
+    this.skipComments();
+  }
+
+  /**
+   * The token that makes the input invalid. A leftover comma is just the
+   * separator of a list that was copied only partially, so point at the value
+   * after it instead of at the comma itself.
+   */
+  private excessToken(): Token {
+    const token = this.peek();
+    if (token.type !== 'punct' || token.value !== ',') return token;
+
+    let index = this.pos + 1;
+    while (this.tokens[index]?.type === 'comment') index++;
+    const next = this.tokens[index];
+    return next && next.type !== 'eof' ? next : token;
   }
 
   private peekAt(offset: number): Token | undefined {

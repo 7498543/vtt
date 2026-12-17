@@ -1,8 +1,8 @@
 # VTT · Select, Convert, Done
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](../LICENSE)
 
-[中文](README.md) · English
+[中文](../README.md) · English
 
 Turn **JSON / JSONC / JavaScript object literals** into TypeScript types in one step.
 
@@ -63,17 +63,6 @@ export interface Profile {
 - **Save location**: write to the current editor, save to a chosen `.ts` / `.d.ts` file, or ask every time. The save dialog defaults to `.d.ts` and prefers directories that already contain declaration files instead of dropping files in the project root.
 - **Fully configurable**: `interface` / `type`, `export`, indentation, quotes, semicolons, `readonly`, singularization, structural dedupe, enum style, source naming and save location.
 - **Shortcuts everywhere**: Command Palette, editor context menu, Explorer context menu, customizable keybindings, and a one-command "toggle keep comments".
-
-## Installation
-
-### Option 1: install the VSIX
-
-1. In the repository root run `npm install && npm run vsix` to produce `dist/vtt-1.3.3.vsix`.
-2. In VS Code run `Extensions: Install from VSIX...` and pick the file, or:
-
-   ```bash
-   code --install-extension dist/vtt-1.3.3.vsix
-   ```
 
 ## Usage
 
@@ -136,6 +125,7 @@ So `Root.d.ts` is no longer dropped in the project root by default. You can stil
 - JSONC: `//` and `/* */` comments, trailing commas;
 - JavaScript object literals: single / double / backtick strings, unquoted keys, trailing commas, numeric keys;
 - Common wrappers: `const config = { ... }`, `let` / `var`, `export const config = ...`, `export default { ... }`, `as const`, trailing semicolon;
+- A single element copied out of an array: the extra comma at the end (`{ ... },`) is ignored; content after that comma still reports an error;
 - Declarations with a simple annotation such as `const config: Config = { ... }`; you may also select only the value on the right and the type name is taken from the variable on the same or the previous line;
 - Declarations that are already TypeScript: `interface` / `type` are re-formatted with your current settings while keeping the name, type parameters, `extends`, `readonly`, `?`, method signatures and index signatures; type expressions are copied verbatim. Constructs that cannot be rewritten safely — mapped types, `enum`, `class`, multiple declarations — are passed through unchanged instead of failing;
 - Hexadecimal / binary / octal / scientific numbers, `null`, `undefined`, `NaN`, `Infinity`, and plain identifiers (inferred as `unknown`).

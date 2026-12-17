@@ -69,14 +69,14 @@ source text
 2. `package.json` → `contributes.configuration.properties`：`type` / `default` / `enumDescriptions` / 中文 `description`。
 3. `src/core/emit.ts` 的 `EmitOptions`（若属于排版行为）。
 4. `src/test/convert.test.ts` 的 `opts()` 默认值。
-5. `README.md` 与 `README.en.md` 的配置表格，必要时补示例。
+5. `README.md` 与 `docs/README.en.md` 的配置表格，必要时补示例。
 6. `CHANGELOG.md` 增加版本条目。
 
 ### 新增一个命令
 
 1. `package.json`：`contributes.commands`（中文标题 + `category: "VTT"`）、`menus`、必要时 `keybindings`。
 2. `src/extension.ts`：`COMMAND_IDS` 常量 + `registerCommand` + 复用一个 `ConvertRequest` 字段，而不是复制 `runConvert` 逻辑。
-3. `README.md` / `README.en.md` 的使用表与命令列表。
+3. `README.md` / `docs/README.en.md` 的使用表与命令列表。
 
 ### 新增一种可接受的输入写法
 
@@ -107,7 +107,7 @@ source text
 
 ## 文档与发布
 
-- 中英双语文档：`README.md`（中文）、`README.en.md`（英文）。**任何用户可见的行为变更都要同时更新两份**，并保持两边的表格与示例一致。
+- 中英双语文档：`README.md`（中文，仓库根目录，Marketplace 只读这一份）、`docs/README.en.md`（英文）。**任何用户可见的行为变更都要同时更新两份**，并保持两边的表格与示例一致；改动其中一份的相对链接（`../README.md`、`../LICENSE`）时记得另一份也要能互跳。
 - `CHANGELOG.md` 用中文，按版本倒序，写「用户能感知的变化」而不是提交记录。
 - 发版：改 `package.json` 的 `version` → `CHANGELOG.md` 加条目 → `npm run build`（lint + test + vsix）。
 - `examples/` 与 `.tmp*` 是样例与本地调试目录，已被 `.prettierignore` / `.gitignore` 排除，不要提交其中的临时产物。
